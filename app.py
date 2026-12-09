@@ -16,54 +16,7 @@ DEFAULT_CREWS = [
 ]
 
 DEFAULT_ORDERS = [
-    {
-        "id": "ORD-001", "code": "ORD-001", "date": "2026-12-07", "type": "Instalación",
-        "crewId": "c1", "zone": "SANTA CRUZ", "client": "Marbys Lemus", "cedula": "16007342",
-        "phone": "04123789923", "email": "Marbyslemus20@gamil.com", "address": "Final calle unión",
-        "reference": "Preescolar indio baruta", "plan": "35$", "cost": "", "paymentMethod": "Pago móvil",
-        "seller": "Kluivert Mejias", "status": "Pendiente", "nap": "", "port": "",
-        "fiberMeters": 0, "ontSerial": "", "notes": "Video de la casa hasta el punto de referencia"
-    },
-    {
-        "id": "ORD-002", "code": "ORD-002", "date": "2026-12-07", "type": "Instalación",
-        "crewId": "c2", "zone": "SISIPA", "client": "Daryeli González", "cedula": "23950772",
-        "phone": "04141021384", "email": "gonzalesdaryeli@gmail.com", "address": "Gavilán",
-        "reference": "Colegio del peñon", "plan": "", "cost": "", "paymentMethod": "",
-        "seller": "Kluivert Mejias", "status": "Pendiente", "nap": "", "port": "",
-        "fiberMeters": 0, "ontSerial": "", "notes": "Video de la casa hasta el punto de referencia"
-    },
-    {
-        "id": "ORD-003", "code": "ORD-003", "date": "2026-12-07", "type": "Instalación",
-        "crewId": "c2", "zone": "SISIPA", "client": "Zulimar Marcano", "cedula": "17408047",
-        "phone": "04128276765", "email": "Zulimarmarcano366@gmail.com", "address": "Gavilan sector Antolin",
-        "reference": "El pozo de gavilan", "plan": "200 mbps", "cost": "", "paymentMethod": "",
-        "seller": "Adriana Ascanio", "status": "Pendiente", "nap": "", "port": "",
-        "fiberMeters": 0, "ontSerial": "", "notes": ""
-    },
-    {
-        "id": "ORD-004", "code": "ORD-004", "date": "2026-12-07", "type": "Instalación",
-        "crewId": "c2", "zone": "SISIPA", "client": "Mayker Bastidas", "cedula": "22359169",
-        "phone": "04143890378", "email": "chinodj2020@gmail.com", "address": "Sisipa, sector copey",
-        "reference": "Panadería de copey", "plan": "200mbps", "cost": "0$", "paymentMethod": "Divisas",
-        "seller": "Valentina", "status": "Pendiente", "nap": "", "port": "",
-        "fiberMeters": 0, "ontSerial": "", "notes": ""
-    },
-    {
-        "id": "ORD-005", "code": "ORD-005", "date": "2026-12-07", "type": "Instalación",
-        "crewId": "c3", "zone": "SISIPA", "client": "Miyorquis Salazar", "cedula": "16927814",
-        "phone": "+584124736838", "email": "miyorquissalazar@gmail.com", "address": "Sisipa, Bucarito",
-        "reference": "Callejón el Carmen", "plan": "200mbps", "cost": "0$ + el plan", "paymentMethod": "Pago móvil",
-        "seller": "Valentina", "status": "Pendiente", "nap": "", "port": "",
-        "fiberMeters": 0, "ontSerial": "", "notes": ""
-    },
-    {
-        "id": "ORD-006", "code": "ORD-006", "date": "2026-12-07", "type": "Instalación",
-        "crewId": "c3", "zone": "SISIPA", "client": "Sergio Manuel Morón Rivas", "cedula": "31229558",
-        "phone": "04241883449", "email": "moronsergio75@gmail.com", "address": "Zona rural Gavilán, Carretera sisipa",
-        "reference": "Sector San juan, frente al parquesito al lado de la cancha de bola", "plan": "200 mbps",
-        "cost": "", "paymentMethod": "", "seller": "Adriana Ascanio", "status": "Pendiente",
-        "nap": "", "port": "", "fiberMeters": 0, "ontSerial": "", "notes": ""
-    },
+  
 ]
 
 
