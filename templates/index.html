@@ -1,0 +1,3146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FibraField — Gestión de Servicio de Campo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    /* Evita scroll horizontal accidental en dispositivos móviles */
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    @media (max-width: 640px) {
+      input, select, textarea {
+        font-size: 16px !important;
+      }
+      button, select, input[type="date"] {
+        min-height: 44px;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+  <!-- Pantalla de Inicio de Sesión por Grupo / Rol -->
+  <div id="auth-gate" class="fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-400 font-bold text-lg">
+          FO
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-white">WELLCOMM <span class="text-cyan-400">OPS</span></h2>
+          <p class="text-xs text-slate-400">Acceso protegido por cuadrilla y rol</p>
+        </div>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label for="login-role" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            Selecciona tu grupo / usuario
+          </label>
+          <select
+            id="login-role"
+            class="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3.5 py-3 text-sm font-medium focus:outline-none focus:border-cyan-400"
+          >
+            <option value="c1">Cuadrilla 1 — Kluivert y Daniel Siso</option>
+            <option value="c2">Cuadrilla 2 — Ramón y Drilo</option>
+            <option value="c3">Cuadrilla 3 — Mora y Luis</option>
+            <option value="dispatch">Despacho / Coordinación (Acceso Total)</option>
+            <option value="sellers">Vendedoras / Promotoras (Solo Lectura)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="login-pin" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            PIN / Clave de acceso
+          </label>
+          <input
+            id="login-pin"
+            type="password"
+            inputmode="numeric"
+            required
+            placeholder="Ingresa tu PIN"
+            class="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3.5 py-3 text-sm focus:outline-none focus:border-cyan-400"
+          />
+        </div>
+
+        <p id="login-error" class="hidden text-xs font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">
+          PIN incorrecto para el grupo seleccionado.
+        </p>
+
+        <button
+          type="submit"
+          class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition shadow"
+        >
+          Ingresar
+        </button>
+      </form>
+
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs text-slate-400 space-y-1">
+        <div class="font-semibold text-slate-300">Claves iniciales (editables en Despacho):</div>
+        <div>• Cuadrilla 1: <span class="text-cyan-300 font-mono">1111</span> | Cuadrilla 2: <span class="text-cyan-300 font-mono">2222</span> | Cuadrilla 3: <span class="text-cyan-300 font-mono">3333</span></div>
+        <div>• Despacho: <span class="text-amber-300 font-mono">9999</span> | Vendedoras: <span class="text-emerald-300 font-mono">4444</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra superior de navegación -->
+  <header class="bg-slate-900/95 border-b border-slate-800 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-400 font-bold text-lg shrink-0">
+          FO
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight truncate">
+            WELLCOMM <span class="text-cyan-400 font-semibold">OPS</span>
+          </h1>
+          <p class="hidden sm:block text-xs text-slate-400">Instalaciones y reparaciones de fibra por zona</p>
+        </div>
+      </div>
+
+      <!-- Selector principal de vista: Técnicos vs Despacho -->
+      <nav id="main-role-nav" class="hidden flex items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700/80 w-full sm:w-auto gap-1">
+        <button
+          id="tab-tech"
+          type="button"
+          onclick="switchView('tech')"
+          class="flex-1 sm:flex-initial px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 sm:gap-2 bg-cyan-500 text-slate-950 shadow whitespace-nowrap"
+        >
+          <span>📱</span>
+          <span>Técnico</span>
+        </button>
+        <button
+          id="tab-dispatch"
+          type="button"
+          onclick="switchView('dispatch')"
+          class="flex-1 sm:flex-initial px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 sm:gap-2 text-slate-300 hover:text-white whitespace-nowrap"
+        >
+          <span>🖥️</span>
+          <span>Despacho</span>
+        </button>
+        <button
+          id="tab-sellers"
+          type="button"
+          onclick="switchView('sellers')"
+          class="flex-1 sm:flex-initial px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 sm:gap-2 text-slate-300 hover:text-white whitespace-nowrap"
+        >
+          <span>💼</span>
+          <span>Vendedoras</span>
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <span id="active-user-badge" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-cyan-300"></span>
+        <button
+          type="button"
+          onclick="logoutSession()"
+          class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-bold text-rose-300 transition"
+        >
+          Salir
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner de notificación / feedback (sin alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- Contenido principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+    <!-- ==================== VISTA 1: MODO TÉCNICO ==================== -->
+    <section id="view-tech" class="space-y-6">
+      <!-- Encabezado y selectores rápidos para el técnico -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-lg space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2.5 py-1 rounded-full">
+              Vista Simplificada de Campo
+            </span>
+            <h2 class="text-xl sm:text-2xl font-bold text-white mt-2">Órdenes del Día</h2>
+            <p class="text-sm text-slate-400">Selecciona tu cuadrilla, cambia el estado con un toque y reporta NAP, puerto, fibra y ONT.</p>
+          </div>
+          <div id="tech-summary-badges" class="flex flex-wrap gap-2 text-xs font-semibold"></div>
+        </div>
+
+        <!-- Botones grandes de selección de cuadrilla -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            1. Selecciona tu cuadrilla
+          </label>
+          <div id="tech-crew-buttons" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+        </div>
+
+        <!-- Filtro por zona asignada a la cuadrilla -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label for="tech-zone-filter" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              2. Filtrar por zona
+            </label>
+            <select
+              id="tech-zone-filter"
+              onchange="renderTechView()"
+              class="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3.5 py-3 text-sm font-medium focus:outline-none focus:border-cyan-400"
+            ></select>
+          </div>
+          <div>
+            <label for="tech-status-filter" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              3. Filtrar por estado
+            </label>
+            <select
+              id="tech-status-filter"
+              onchange="renderTechView()"
+              class="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3.5 py-3 text-sm font-medium focus:outline-none focus:border-cyan-400"
+            >
+              <option value="ALL">Todos los estados</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="En Ruta">En Ruta</option>
+              <option value="En Sitio">En Sitio</option>
+              <option value="Completado">Completado</option>
+              <option value="Novedad">Novedad</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-pestañas para el técnico: Órdenes vs Resumen -->
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          id="tech-subtab-orders"
+          onclick="switchTechSubtab('orders')"
+          class="px-4 py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs sm:text-sm transition shadow"
+        >
+          📋 Órdenes Asignadas
+        </button>
+        <button
+          type="button"
+          id="tech-subtab-summary"
+          onclick="switchTechSubtab('summary')"
+          class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition"
+        >
+          📊 Resumen (Completadas / No Completadas)
+        </button>
+      </div>
+
+      <!-- Tarjetas de órdenes para el técnico -->
+      <div id="tech-orders-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+
+      <!-- Panel Resumen del Técnico (Completadas y No Completadas + PDF + WhatsApp) -->
+      <div id="tech-summary-panel" class="hidden space-y-5">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label for="tech-summary-date" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Fecha del resumen:
+            </label>
+            <input
+              type="date"
+              id="tech-summary-date"
+              onchange="renderTechSummary()"
+              class="bg-slate-800 border border-slate-700 text-white rounded-xl px-3 py-2 text-xs sm:text-sm"
+            />
+            <button
+              type="button"
+              onclick="document.getElementById('tech-summary-date').value=''; renderTechSummary();"
+              class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300"
+            >
+              Todas las fechas
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onclick="copyTechSummaryMessage()"
+              class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs sm:text-sm font-bold transition"
+            >
+              📋 Copiar Mensaje
+            </button>
+            <button
+              type="button"
+              onclick="sendTechSummaryWhatsapp()"
+              class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold transition shadow"
+            >
+              📲 Enviar por WhatsApp
+            </button>
+            <button
+              type="button"
+              onclick="downloadTechSummaryPDF()"
+              class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs sm:text-sm font-bold transition shadow"
+            >
+              📄 Descargar PDF
+            </button>
+          </div>
+        </div>
+
+        <div id="tech-summary-content" class="space-y-5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VISTA 2: DESPACHO Y COORDINACIÓN ==================== -->
+    <section id="view-dispatch" class="hidden space-y-6">
+      <!-- Métricas rápidas -->
+      <div id="dispatch-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"></div>
+
+      <!-- Acciones de datos: Exportar / Importar / Restaurar -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-sm text-slate-300">
+          <span class="font-semibold text-white">Respaldo y carga masiva:</span> Importa o exporta en JSON/CSV sin preocuparte por el formato, o pega mensajes de WhatsApp.
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="openWhatsappModal()"
+            class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs sm:text-sm font-bold text-emerald-300 transition"
+          >
+            📲 Pegar WhatsApp
+          </button>
+          <button
+            type="button"
+            onclick="exportJSON()"
+            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-semibold text-white transition"
+          >
+            Exportar JSON
+          </button>
+          <button
+            type="button"
+            onclick="exportCSV()"
+            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-semibold text-cyan-300 transition"
+          >
+            Exportar CSV
+          </button>
+          <label class="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-xs sm:text-sm font-semibold text-cyan-300 cursor-pointer transition">
+            Importar JSON
+            <input id="import-json-input" type="file" accept=".json,application/json" onchange="importJSON(event)" class="hidden" />
+          </label>
+          <label class="px-3.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-xs sm:text-sm font-semibold text-indigo-300 cursor-pointer transition">
+            Importar CSV
+            <input id="import-csv-input" type="file" accept=".csv,text/csv" onchange="importCSV(event)" class="hidden" />
+          </label>
+          <button
+            type="button"
+            onclick="resetDemoData()"
+            class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs sm:text-sm font-semibold text-rose-300 transition"
+          >
+            Cargar actividades de hoy
+          </button>
+        </div>
+      </div>
+
+      <!-- Formulario de nueva orden + Configuración de zonas por cuadrilla -->
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <!-- Crear nueva orden (ocupa 2 columnas en xl) -->
+        <div class="xl:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <h2 class="text-lg font-bold text-white">Asignar Nueva Orden de Fibra</h2>
+            <button
+              type="button"
+              onclick="openWhatsappModal()"
+              class="text-xs font-semibold text-emerald-300 hover:text-emerald-200 underline"
+            >
+              ¿Tienes el bloque de texto de WhatsApp? Pégalo aquí →
+            </button>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400 mb-4">Al elegir la cuadrilla, se sugerirán automáticamente sus zonas configuradas.</p>
+
+          <form id="new-order-form" onsubmit="handleCreateOrder(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div>
+              <label for="order-code" class="block text-xs font-semibold text-slate-300 mb-1">Orden / Ticket *</label>
+              <input
+                id="order-code"
+                type="text"
+                required
+                placeholder="Ej. ORD-007"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label for="order-type" class="block text-xs font-semibold text-slate-300 mb-1">Tipo de trabajo *</label>
+              <select
+                id="order-type"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              >
+                <option value="Instalación">Instalación</option>
+                <option value="Reparación">Reparación</option>
+                <option value="Mantenimiento">Mantenimiento</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="order-crew" class="block text-xs font-semibold text-slate-300 mb-1">Cuadrilla asignada *</label>
+              <select
+                id="order-crew"
+                onchange="populateOrderZoneOptions()"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              ></select>
+            </div>
+
+            <div>
+              <label for="order-zone" class="block text-xs font-semibold text-slate-300 mb-1">Zona *</label>
+              <select
+                id="order-zone"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              ></select>
+            </div>
+
+            <div>
+              <label for="order-client" class="block text-xs font-semibold text-slate-300 mb-1">Nombre y Apellido *</label>
+              <input
+                id="order-client"
+                type="text"
+                required
+                placeholder="Ej. Marbys Lemus"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label for="order-cedula" class="block text-xs font-semibold text-slate-300 mb-1">Cédula</label>
+              <input
+                id="order-cedula"
+                type="text"
+                placeholder="Ej. 16007342"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label for="order-phone" class="block text-xs font-semibold text-slate-300 mb-1">Teléfono</label>
+              <input
+                id="order-phone"
+                type="text"
+                placeholder="Ej. 04123789923"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label for="order-email" class="block text-xs font-semibold text-slate-300 mb-1">Correo electrónico</label>
+              <input
+                id="order-email"
+                type="email"
+                placeholder="cliente@correo.com"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label for="order-plan" class="block text-xs font-semibold text-slate-300 mb-1">Plan</label>
+              <input
+                id="order-plan"
+                type="text"
+                placeholder="Ej. 200 mbps / 35$"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label for="order-cost" class="block text-xs font-semibold text-slate-300 mb-1">Costo instalación</label>
+              <input
+                id="order-cost"
+                type="text"
+                placeholder="Ej. 0$ / 0$ + el plan"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label for="order-payment" class="block text-xs font-semibold text-slate-300 mb-1">Método de pago</label>
+              <input
+                id="order-payment"
+                type="text"
+                placeholder="Pago móvil / Divisas"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label for="order-seller" class="block text-xs font-semibold text-slate-300 mb-1">Vendedor / Promotora</label>
+              <input
+                id="order-seller"
+                type="text"
+                placeholder="Ej. Kluivert Mejias"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div class="sm:col-span-2 lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="order-address" class="block text-xs font-semibold text-slate-300 mb-1">Dirección *</label>
+                <input
+                  id="order-address"
+                  type="text"
+                  required
+                  placeholder="Calle, sector, urbanización..."
+                  class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <div>
+                <label for="order-reference" class="block text-xs font-semibold text-slate-300 mb-1">Punto de referencia</label>
+                <input
+                  id="order-reference"
+                  type="text"
+                  placeholder="Ej. Frente al preescolar, panadería..."
+                  class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+            </div>
+
+            <div class="sm:col-span-2 lg:col-span-3">
+              <label for="order-notes" class="block text-xs font-semibold text-slate-300 mb-1">Observaciones / Instrucciones</label>
+              <input
+                id="order-notes"
+                type="text"
+                placeholder="Ej. Video de la casa hasta el punto de referencia"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div class="sm:col-span-2 lg:col-span-3 flex justify-end pt-1">
+              <button
+                type="submit"
+                class="w-full sm:w-auto px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition shadow"
+              >
+                + Crear y Asignar Orden
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Configuración de Grupos / Cuadrillas y Zonas -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg flex flex-col justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-white mb-1">Grupos y Zonas por Cuadrilla</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mb-4">Separa las zonas con coma. Puedes agregar o eliminar grupos.</p>
+            <div id="zones-config-list" class="space-y-3.5"></div>
+          </div>
+          <button
+            type="button"
+            onclick="saveZonesConfig()"
+            class="mt-4 w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition"
+          >
+            Guardar Zonas y Grupos
+          </button>
+
+          <!-- Agregar nuevo grupo -->
+          <div class="mt-5 pt-4 border-t border-slate-800 space-y-2.5">
+            <h3 class="text-sm font-bold text-cyan-300">+ Agregar Nuevo Grupo</h3>
+            <input
+              id="new-crew-name"
+              type="text"
+              placeholder="Nombre (Ej. 4. Carlos y Pedro)"
+              class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
+            />
+            <div class="grid grid-cols-2 gap-2">
+              <input
+                id="new-crew-zones"
+                type="text"
+                placeholder="Zonas (Ej. BARUTA, SISIPA)"
+                class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+              />
+              <input
+                id="new-crew-pin"
+                type="text"
+                placeholder="PIN (Ej. 5555)"
+                class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+            <button
+              type="button"
+              onclick="addNewCrewGroup()"
+              class="w-full py-2 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-bold text-xs transition"
+            >
+              + Crear Grupo
+            </button>
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-slate-800 space-y-2.5">
+            <h3 class="text-sm font-bold text-white">Claves (PIN) de Acceso</h3>
+            <div id="dynamic-pins-list" class="grid grid-cols-2 gap-2 text-xs"></div>
+            <button
+              type="button"
+              onclick="savePinsConfig()"
+              class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 font-bold text-xs transition"
+            >
+              Guardar Claves
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filtros y tabla/listado general de despacho -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg space-y-4">
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-white">Control General de Órdenes</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Filtra por fecha, cuadrilla, zona, tipo de trabajo o estado.</p>
+            </div>
+            <div id="dispatch-date-summary-badges" class="flex flex-wrap items-center gap-2 text-xs font-semibold"></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+            <div class="flex items-center gap-1.5">
+              <input
+                type="date"
+                id="filter-date"
+                onchange="renderDispatchView()"
+                title="Filtrar por fecha"
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
+              />
+              <button
+                type="button"
+                onclick="document.getElementById('filter-date').value=''; renderDispatchView();"
+                title="Mostrar todas las fechas"
+                class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300 shrink-0"
+              >
+                Todas
+              </button>
+            </div>
+
+            <select
+              id="filter-crew"
+              onchange="renderDispatchView()"
+              class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
+            ></select>
+
+            <select
+              id="filter-zone"
+              onchange="renderDispatchView()"
+              class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
+            ></select>
+
+            <select
+              id="filter-type"
+              onchange="renderDispatchView()"
+              class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
+            >
+              <option value="ALL">Todos los tipos</option>
+              <option value="Instalación">Instalación</option>
+              <option value="Reparación">Reparación</option>
+              <option value="Mantenimiento">Mantenimiento</option>
+            </select>
+
+            <select
+              id="filter-status"
+              onchange="renderDispatchView()"
+              class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
+            >
+              <option value="ALL">Todos los estados</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="En Ruta">En Ruta</option>
+              <option value="En Sitio">En Sitio</option>
+              <option value="Completado">Completado</option>
+              <option value="Novedad">Novedad</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Vista en tarjetas para teléfonos -->
+        <div id="dispatch-orders-mobile" class="md:hidden space-y-3"></div>
+
+        <!-- Tabla para tablet y escritorio -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[960px]">
+            <thead>
+              <tr class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                <th class="py-3 px-3">Orden</th>
+                <th class="py-3 px-3">Cuadrilla / Zona</th>
+                <th class="py-3 px-3">Cliente / Contacto</th>
+                <th class="py-3 px-3">Dirección / Ref.</th>
+                <th class="py-3 px-3">Plan / Pago / Vendedor</th>
+                <th class="py-3 px-3">Estado</th>
+                <th class="py-3 px-3">NAP / Puerto / Fibra / ONT</th>
+                <th class="py-3 px-3 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="dispatch-orders-tbody" class="divide-y divide-slate-800/80 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <!-- ==================== VISTA 3: VENDEDORAS (SOLO LECTURA) ==================== -->
+    <section id="view-sellers" class="hidden space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-lg space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+              Solo Lectura • Seguimiento Comercial
+            </span>
+            <h2 class="text-xl sm:text-2xl font-bold text-white mt-2">Estado de Instalaciones por Vendedora</h2>
+            <p class="text-sm text-slate-400">Consulta cómo va cada orden asignada, su cuadrilla, estado y reporte técnico.</p>
+          </div>
+          <div id="sellers-summary-badges" class="flex flex-wrap gap-2 text-xs font-semibold"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          <div>
+            <label for="seller-filter-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Vendedora / Promotora
+            </label>
+            <select
+              id="seller-filter-name"
+              onchange="renderSellersView()"
+              class="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3.5 py-3 text-sm font-medium focus:outline-none focus:border-cyan-400"
+            ></select>
+          </div>
+          <div>
+            <label for="seller-filter-status" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Estado
+            </label>
+            <select
+              id="seller-filter-status"
+              onchange="renderSellersView()"
+              class="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3.5 py-3 text-sm font-medium focus:outline-none focus:border-cyan-400"
+            >
+              <option value="ALL">Todos los estados</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="En Ruta">En Ruta</option>
+              <option value="En Sitio">En Sitio</option>
+              <option value="Completado">Completado</option>
+              <option value="Novedad">Novedad</option>
+            </select>
+          </div>
+          <div>
+            <label for="seller-search" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Buscar cliente o ticket
+            </label>
+            <input
+              id="seller-search"
+              type="text"
+              oninput="renderSellersView()"
+              placeholder="Ej. Marbys, ORD-001, SISIPA..."
+              class="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3.5 py-3 text-sm focus:outline-none focus:border-cyan-400"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div id="sellers-orders-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- Modal para pegar mensaje de WhatsApp con una o varias actividades -->
+  <div id="whatsapp-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-bold text-white">Importar Actividades desde Mensaje de WhatsApp</h3>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Pega el texto tal cual te lo envían (con Nombre, Apellido, Cédula, Teléfono, Dirección, Punto de Referencia, Plan, etc.). Detecta automáticamente una o varias instalaciones.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="closeWhatsappModal()"
+          class="text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800 text-sm font-bold"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div>
+        <label for="whatsapp-raw-text" class="block text-xs font-semibold text-slate-300 mb-1.5">
+          Pega aquí el mensaje de WhatsApp:
+        </label>
+        <textarea
+          id="whatsapp-raw-text"
+          rows="9"
+          placeholder="1 SANTA CRUZ&#10;Nombre: Marbys&#10;Apellido: Lemus&#10;Cédula: 16007342&#10;Teléfono: 04123789923&#10;Dirección: final calle unión&#10;Punto Referencia: preescolar indio baruta&#10;Plan: 35$&#10;Método de pago: pago móvil&#10;Vendedor: kluivert mejias"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-400"
+        ></textarea>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2.5">
+        <button
+          type="button"
+          onclick="closeWhatsappModal()"
+          class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          onclick="parseAndAddWhatsappOrders()"
+          class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold shadow"
+        >
+          Convertir y Cargar Órdenes
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal para editar cualquier orden desde Despacho -->
+  <div id="edit-order-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl space-y-4 my-auto">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-bold text-white">Editar Orden de Fibra</h3>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Corrige datos del cliente, cuadrilla, zona, estado o reporte técnico y guarda en la base de datos.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="closeEditOrderModal()"
+          class="text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800 text-sm font-bold"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form id="edit-order-form" onsubmit="handleSaveEditedOrder(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <input id="edit-order-internal-id" type="hidden" />
+        <div>
+          <label for="edit-order-code" class="block text-xs font-semibold text-slate-300 mb-1">Orden / Ticket *</label>
+          <input id="edit-order-code" type="text" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-type" class="block text-xs font-semibold text-slate-300 mb-1">Tipo de trabajo</label>
+          <select id="edit-order-type" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white">
+            <option value="Instalación">Instalación</option>
+            <option value="Reparación">Reparación</option>
+            <option value="Mantenimiento">Mantenimiento</option>
+          </select>
+        </div>
+        <div>
+          <label for="edit-order-status" class="block text-xs font-semibold text-slate-300 mb-1">Estado</label>
+          <select id="edit-order-status" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white">
+            <option value="Pendiente">Pendiente</option>
+            <option value="En Ruta">En Ruta</option>
+            <option value="En Sitio">En Sitio</option>
+            <option value="Completado">Completado</option>
+            <option value="Novedad">Novedad</option>
+          </select>
+        </div>
+        <div>
+          <label for="edit-order-crew" class="block text-xs font-semibold text-slate-300 mb-1">Cuadrilla</label>
+          <select id="edit-order-crew" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white"></select>
+        </div>
+        <div>
+          <label for="edit-order-zone" class="block text-xs font-semibold text-slate-300 mb-1">Zona</label>
+          <input id="edit-order-zone" type="text" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-client" class="block text-xs font-semibold text-slate-300 mb-1">Nombre y Apellido *</label>
+          <input id="edit-order-client" type="text" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-cedula" class="block text-xs font-semibold text-slate-300 mb-1">Cédula</label>
+          <input id="edit-order-cedula" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-phone" class="block text-xs font-semibold text-slate-300 mb-1">Teléfono</label>
+          <input id="edit-order-phone" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-email" class="block text-xs font-semibold text-slate-300 mb-1">Correo electrónico</label>
+          <input id="edit-order-email" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-plan" class="block text-xs font-semibold text-slate-300 mb-1">Plan</label>
+          <input id="edit-order-plan" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-cost" class="block text-xs font-semibold text-slate-300 mb-1">Costo instalación</label>
+          <input id="edit-order-cost" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-payment" class="block text-xs font-semibold text-slate-300 mb-1">Método de pago</label>
+          <input id="edit-order-payment" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-seller" class="block text-xs font-semibold text-slate-300 mb-1">Vendedor / Promotora</label>
+          <input id="edit-order-seller" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-address" class="block text-xs font-semibold text-slate-300 mb-1">Dirección *</label>
+          <input id="edit-order-address" type="text" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-reference" class="block text-xs font-semibold text-slate-300 mb-1">Punto de referencia</label>
+          <input id="edit-order-reference" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-nap" class="block text-xs font-semibold text-slate-300 mb-1">NAP / Caja</label>
+          <input id="edit-order-nap" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-port" class="block text-xs font-semibold text-slate-300 mb-1">Puerto NAP</label>
+          <input id="edit-order-port" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-fiber" class="block text-xs font-semibold text-slate-300 mb-1">Metros de fibra</label>
+          <input id="edit-order-fiber" type="number" min="0" step="1" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="edit-order-ont" class="block text-xs font-semibold text-slate-300 mb-1">Serial ONT</label>
+          <input id="edit-order-ont" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div class="sm:col-span-2 lg:col-span-2">
+          <label for="edit-order-notes" class="block text-xs font-semibold text-slate-300 mb-1">Observaciones / Notas</label>
+          <input id="edit-order-notes" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            onclick="closeEditOrderModal()"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-sm font-bold shadow"
+          >
+            Guardar Cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="border-t border-slate-900 py-4 px-4 text-center text-xs text-slate-500">
+    WELLCOMM — Listo para alojar en tu dominio propio. v7 Móvil • Base de datos SQLite (fibrafield.db) sincronizada en red local y exportable a JSON/CSV.
+  </footer>
+
+  <script>
+    /**
+     * Claves de almacenamiento local (localStorage) para persistencia sin backend.
+     */
+    const STORAGE_KEYS = {
+      CREWS: 'fibrafield_crews_v2',
+      ORDERS: 'fibrafield_orders_v2',
+      SELECTED_CREW: 'fibrafield_selected_crew_v2'
+    };
+
+    /**
+     * Estados permitidos en el flujo de campo y sus estilos visuales.
+     */
+    const STATUS_LIST = ['Pendiente', 'En Ruta', 'En Sitio', 'Completado', 'Novedad'];
+
+    const STATUS_STYLES = {
+      'Pendiente': 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      'En Ruta': 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+      'En Sitio': 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+      'Completado': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+      'Novedad': 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+    };
+
+    /**
+     * Datos iniciales de tus 3 cuadrillas con tus zonas reales.
+     */
+    const DEFAULT_CREWS = [
+      {
+        id: 'c1',
+        name: '1. Kluivert y Daniel Siso',
+        zones: ['SANTA CRUZ']
+      },
+      {
+        id: 'c2',
+        name: '2. Ramón y Drilo',
+        zones: ['SISIPA']
+      },
+      {
+        id: 'c3',
+        name: '3. Mora y Luis',
+        zones: ['SISIPA']
+      }
+    ];
+
+    /**
+     * Las 6 actividades de hoy precargadas con todos sus campos reales.
+     */
+    const DEFAULT_ORDERS = [
+      {
+        id: 'ORD-001',
+        code: 'ORD-001',
+        date: '2026-12-07',
+        type: 'Instalación',
+        crewId: 'c1',
+        zone: 'SANTA CRUZ',
+        client: 'Marbys Lemus',
+        cedula: '16007342',
+        phone: '04123789923',
+        email: 'Marbyslemus20@gamil.com',
+        address: 'Final calle unión',
+        reference: 'Preescolar indio baruta',
+        plan: '35$',
+        cost: '',
+        paymentMethod: 'Pago móvil',
+        seller: 'Kluivert Mejias',
+        status: 'Pendiente',
+        nap: '',
+        port: '',
+        fiberMeters: 0,
+        ontSerial: '',
+        notes: 'Video de la casa hasta el punto de referencia'
+      },
+      {
+        id: 'ORD-002',
+        code: 'ORD-002',
+        date: '2026-12-07',
+        type: 'Instalación',
+        crewId: 'c2',
+        zone: 'SISIPA',
+        client: 'Daryeli González',
+        cedula: '23950772',
+        phone: '04141021384',
+        email: 'gonzalesdaryeli@gmail.com',
+        address: 'Gavilán',
+        reference: 'Colegio del peñon',
+        plan: '',
+        cost: '',
+        paymentMethod: '',
+        seller: 'Kluivert Mejias',
+        status: 'Pendiente',
+        nap: '',
+        port: '',
+        fiberMeters: 0,
+        ontSerial: '',
+        notes: 'Video de la casa hasta el punto de referencia'
+      },
+      {
+        id: 'ORD-003',
+        code: 'ORD-003',
+        date: '2026-12-07',
+        type: 'Instalación',
+        crewId: 'c2',
+        zone: 'SISIPA',
+        client: 'Zulimar Marcano',
+        cedula: '17408047',
+        phone: '04128276765',
+        email: 'Zulimarmarcano366@gmail.com',
+        address: 'Gavilan sector Antolin',
+        reference: 'El pozo de gavilan',
+        plan: '200 mbps',
+        cost: '',
+        paymentMethod: '',
+        seller: 'Adriana Ascanio',
+        status: 'Pendiente',
+        nap: '',
+        port: '',
+        fiberMeters: 0,
+        ontSerial: '',
+        notes: ''
+      },
+      {
+        id: 'ORD-004',
+        code: 'ORD-004',
+        date: '2026-12-07',
+        type: 'Instalación',
+        crewId: 'c2',
+        zone: 'SISIPA',
+        client: 'Mayker Bastidas',
+        cedula: '22359169',
+        phone: '04143890378',
+        email: 'chinodj2020@gmail.com',
+        address: 'Sisipa, sector copey',
+        reference: 'Panadería de copey',
+        plan: '200mbps',
+        cost: '0$',
+        paymentMethod: 'Divisas',
+        seller: 'Valentina',
+        status: 'Pendiente',
+        nap: '',
+        port: '',
+        fiberMeters: 0,
+        ontSerial: '',
+        notes: ''
+      },
+      {
+        id: 'ORD-005',
+        code: 'ORD-005',
+        date: '2026-12-07',
+        type: 'Instalación',
+        crewId: 'c3',
+        zone: 'SISIPA',
+        client: 'Miyorquis Salazar',
+        cedula: '16927814',
+        phone: '+584124736838',
+        email: 'miyorquissalazar@gmail.com',
+        address: 'Sisipa, Bucarito',
+        reference: 'Callejón el Carmen',
+        plan: '200mbps',
+        cost: '0$ + el plan',
+        paymentMethod: 'Pago móvil',
+        seller: 'Valentina',
+        status: 'Pendiente',
+        nap: '',
+        port: '',
+        fiberMeters: 0,
+        ontSerial: '',
+        notes: ''
+      },
+      {
+        id: 'ORD-006',
+        code: 'ORD-006',
+        date: '2026-12-07',
+        type: 'Instalación',
+        crewId: 'c3',
+        zone: 'SISIPA',
+        client: 'Sergio Manuel Morón Rivas',
+        cedula: '31229558',
+        phone: '04241883449',
+        email: 'moronsergio75@gmail.com',
+        address: 'Zona rural Gavilán, Carretera sisipa',
+        reference: 'Sector San juan, frente al parquesito al lado de la cancha de bola',
+        plan: '200 mbps',
+        cost: '',
+        paymentMethod: '',
+        seller: 'Adriana Ascanio',
+        status: 'Pendiente',
+        nap: '',
+        port: '',
+        fiberMeters: 0,
+        ontSerial: '',
+        notes: ''
+      }
+    ];
+
+    // Estado en memoria de la aplicación
+    let state = {
+      crews: [],
+      orders: [],
+      selectedTechCrewId: 'c1',
+      currentView: 'tech'
+    };
+
+    /**
+     * Muestra un mensaje flotante amigable sin bloquear la pantalla.
+     */
+    function showToast(message, tone = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-slate-800 border-cyan-500/40 text-white',
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto border rounded-xl px-4 py-3 text-sm font-medium shadow-xl transition ${colors[tone] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 220);
+      }, 3000);
+    }
+
+    /**
+     * Resuelve el crewId interno a partir de un ID o del nombre de cuadrilla.
+     */
+    function resolveCrewId(rawCrew, zoneHint = '') {
+      if (!rawCrew && zoneHint) {
+        const byZone = state.crews.find(c =>
+          c.zones.some(z => z.toLowerCase() === String(zoneHint).trim().toLowerCase())
+        );
+        if (byZone) return byZone.id;
+      }
+      const val = String(rawCrew || '').trim().toLowerCase();
+      if (!val) return state.crews[0]?.id || 'c1';
+
+      const exactId = state.crews.find(c => c.id.toLowerCase() === val);
+      if (exactId) return exactId.id;
+
+      const byName = state.crews.find(c =>
+        c.name.toLowerCase() === val ||
+        c.name.toLowerCase().includes(val) ||
+        val.includes(c.name.toLowerCase())
+      );
+      if (byName) return byName.id;
+
+      if (val.includes('kluivert') || val.includes('daniel') || val.startsWith('1')) return 'c1';
+      if (val.includes('ramón') || val.includes('ramon') || val.includes('drilo') || val.startsWith('2')) return 'c2';
+      if (val.includes('mora') || val.includes('luis') || val.startsWith('3')) return 'c3';
+
+      return state.crews[0]?.id || 'c1';
+    }
+
+    /**
+     * Normaliza cualquier objeto de orden (importado desde JSON, CSV o creado manualmente)
+     * aceptando claves en español o inglés sin fallar.
+     */
+    function normalizeOrderObject(raw, index = 0) {
+      const code = String(
+        raw.code ?? raw.orden ?? raw.ticket ?? raw.id ?? `ORD-${String(index + 1).padStart(3, '0')}`
+      ).trim();
+
+      const id = String(raw.id ?? code ?? `ord-${Date.now()}-${index}`).trim();
+      const zone = String(raw.zone ?? raw.zona ?? 'GENERAL').trim() || 'GENERAL';
+      const crewId = resolveCrewId(raw.crewId ?? raw.cuadrilla ?? raw.crew, zone);
+
+      const rawStatus = String(raw.status ?? raw.estatus ?? 'Pendiente').trim();
+      const status = STATUS_LIST.find(s => s.toLowerCase() === rawStatus.toLowerCase()) || 'Pendiente';
+
+      const metersVal = Number(raw.fiberMeters ?? raw.metros_fibra ?? raw.metrosFibra ?? raw.metros ?? raw.meters ?? 0);
+
+      // Si viene nombre y apellido separados, los unimos
+      const firstName = String(raw.nombre ?? raw.nombres ?? '').trim();
+      const lastName = String(raw.apellido ?? raw.apellidos ?? '').trim();
+      const combinedName = [firstName, lastName].filter(Boolean).join(' ');
+
+      return {
+        id,
+        code,
+        date: String(raw.date ?? raw.fecha ?? formatDateStamp()).trim(),
+        type: String(raw.type ?? raw.tipo ?? 'Instalación').trim() || 'Instalación',
+        crewId,
+        zone,
+        client: String(raw.client ?? raw.cliente ?? combinedName ?? 'Cliente sin nombre').trim(),
+        cedula: String(raw.cedula ?? raw.dni ?? raw.ci ?? '').trim(),
+        phone: String(raw.phone ?? raw.telefono ?? raw.tel ?? '').trim(),
+        email: String(raw.email ?? raw.correo ?? '').trim(),
+        address: String(raw.address ?? raw.direccion ?? '').trim(),
+        reference: String(raw.reference ?? raw.punto_referencia ?? raw.puntoReferencia ?? raw.referencia ?? '').trim(),
+        plan: String(raw.plan ?? '').trim(),
+        cost: String(raw.cost ?? raw.costo_instalacion ?? raw.costoInstalacion ?? raw.costo ?? '').trim(),
+        paymentMethod: String(raw.paymentMethod ?? raw.metodo_pago ?? raw.metodoPago ?? '').trim(),
+        seller: String(raw.seller ?? raw.vendedor ?? raw.promotora ?? '').trim(),
+        status,
+        nap: String(raw.nap ?? '').trim(),
+        port: String(raw.port ?? raw.puerto ?? '').trim(),
+        fiberMeters: Number.isFinite(metersVal) && metersVal >= 0 ? metersVal : 0,
+        ontSerial: String(raw.ontSerial ?? raw.serial_ont ?? raw.serialOnt ?? raw.ont ?? '').trim(),
+        notes: String(raw.notes ?? raw.observaciones ?? raw.notas ?? raw.instructions ?? '').trim()
+      };
+    }
+
+    /**
+     * Carga datos desde localStorage con manejo seguro de errores.
+     */
+    function loadState() {
+      try {
+        const savedCrews = localStorage.getItem(STORAGE_KEYS.CREWS);
+        const savedOrders = localStorage.getItem(STORAGE_KEYS.ORDERS);
+        const savedCrewId = localStorage.getItem(STORAGE_KEYS.SELECTED_CREW);
+
+        state.crews = savedCrews ? JSON.parse(savedCrews) : structuredClone(DEFAULT_CREWS);
+        const parsedOrders = savedOrders ? JSON.parse(savedOrders) : structuredClone(DEFAULT_ORDERS);
+        state.orders = Array.isArray(parsedOrders)
+          ? parsedOrders.map((o, idx) => normalizeOrderObject(o, idx))
+          : structuredClone(DEFAULT_ORDERS);
+        state.selectedTechCrewId = savedCrewId || (state.crews[0]?.id ?? 'c1');
+
+        if (!state.crews.some(c => c.id === state.selectedTechCrewId)) {
+          state.selectedTechCrewId = state.crews[0]?.id ?? 'c1';
+        }
+      } catch (err) {
+        console.error('Error al cargar estado:', err);
+        state.crews = structuredClone(DEFAULT_CREWS);
+        state.orders = structuredClone(DEFAULT_ORDERS);
+        state.selectedTechCrewId = 'c1';
+      }
+    }
+
+    /**
+     * Guarda cuadrillas y órdenes en localStorage.
+     */
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.CREWS, JSON.stringify(state.crews));
+        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(state.orders));
+        localStorage.setItem(STORAGE_KEYS.SELECTED_CREW, state.selectedTechCrewId);
+      } catch (err) {
+        console.error('Error al guardar estado:', err);
+        showToast('No se pudo guardar en el almacenamiento local.', 'error');
+      }
+    }
+
+    /**
+     * Cambia entre la vista de Técnicos y la vista de Despacho.
+     */
+    function canAccessView(viewName) {
+      const role = getSessionRole();
+      if (!role) return false;
+      if (role === 'dispatch') return true;
+      if (role === 'sellers') return viewName === 'sellers';
+      return viewName === 'tech';
+    }
+
+    function switchView(viewName) {
+      const role = getSessionRole();
+      if (role && !canAccessView(viewName)) {
+        viewName = role === 'sellers' ? 'sellers' : 'tech';
+      }
+      state.currentView = viewName;
+      const techSection = document.getElementById('view-tech');
+      const dispatchSection = document.getElementById('view-dispatch');
+      const sellersSection = document.getElementById('view-sellers');
+      const navBar = document.getElementById('main-role-nav');
+      const tabTech = document.getElementById('tab-tech');
+      const tabDispatch = document.getElementById('tab-dispatch');
+      const tabSellers = document.getElementById('tab-sellers');
+
+      const activeTabCls = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 bg-cyan-500 text-slate-950 shadow';
+      const inactiveTabCls = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-300 hover:text-white';
+
+      techSection.classList.toggle('hidden', viewName !== 'tech');
+      dispatchSection.classList.toggle('hidden', viewName !== 'dispatch');
+      sellersSection.classList.toggle('hidden', viewName !== 'sellers');
+
+      if (navBar) {
+        navBar.classList.toggle('hidden', role !== 'dispatch');
+      }
+
+      tabTech.className = viewName === 'tech' ? activeTabCls : inactiveTabCls;
+      tabDispatch.className = viewName === 'dispatch' ? activeTabCls : inactiveTabCls;
+      tabSellers.className = viewName === 'sellers' ? activeTabCls : inactiveTabCls;
+
+      if (role && role !== 'dispatch') {
+        tabTech.classList.toggle('hidden', role === 'sellers');
+        tabDispatch.classList.add('hidden');
+        tabSellers.classList.toggle('hidden', role !== 'sellers');
+      }
+
+      if (viewName === 'tech') {
+        renderTechView();
+      } else if (viewName === 'dispatch') {
+        renderDispatchView();
+      } else if (viewName === 'sellers') {
+        renderSellersView();
+      }
+    }
+
+    function getCrewById(crewId) {
+      return state.crews.find(c => c.id === crewId) || state.crews[0];
+    }
+
+    function selectTechCrew(crewId) {
+      const role = getSessionRole();
+      if (role && role !== 'dispatch' && role !== crewId) return;
+      state.selectedTechCrewId = crewId;
+      document.getElementById('tech-zone-filter').value = 'ALL';
+      persistState();
+      renderTechView();
+    }
+
+    /**
+     * Formatea un teléfono venezolano para enlace directo de WhatsApp.
+     */
+    function buildWhatsappUrl(phone, clientName, orderCode) {
+      const digits = String(phone || '').replace(/\D/g, '');
+      if (!digits) return '';
+      const normalized = digits.startsWith('0') ? '58' + digits.slice(1) : (digits.startsWith('58') ? digits : '58' + digits);
+      const msg = encodeURIComponent(`Hola ${clientName || ''}, somos el equipo técnico de fibra óptica (Orden ${orderCode}). Vamos en camino para su instalación.`);
+      return `https://wa.me/${normalized}?text=${msg}`;
+    }
+
+    /**
+     * Renderiza la vista pensada para los técnicos en el teléfono.
+     */
+    function renderTechView() {
+      const crew = getCrewById(state.selectedTechCrewId);
+      if (!crew) return;
+
+      const crewButtonsContainer = document.getElementById('tech-crew-buttons');
+      crewButtonsContainer.innerHTML = state.crews.map(c => {
+        const active = c.id === crew.id;
+        const count = state.orders.filter(o => o.crewId === c.id).length;
+        return `
+          <button
+            type="button"
+            onclick="selectTechCrew('${c.id}')"
+            class="text-left p-3.5 rounded-xl border transition ${
+              active
+                ? 'bg-cyan-500/15 border-cyan-400 text-white ring-2 ring-cyan-400/30'
+                : 'bg-slate-800/70 border-slate-700 text-slate-300 hover:border-slate-500'
+            }"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-sm sm:text-base">${escapeHtml(c.name)}</div>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full ${active ? 'bg-cyan-400 text-slate-950' : 'bg-slate-700 text-slate-300'}">${count}</span>
+            </div>
+            <div class="text-xs ${active ? 'text-cyan-300' : 'text-slate-400'} mt-0.5 truncate">
+              📍 ${escapeHtml(c.zones.join(' • ') || 'Sin zona asignada')}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const zoneSelect = document.getElementById('tech-zone-filter');
+      const currentZoneVal = zoneSelect.value || 'ALL';
+      const crewOrders = state.orders.filter(o => o.crewId === crew.id);
+      const availableZones = [...new Set([...crew.zones, ...crewOrders.map(o => o.zone).filter(Boolean)])];
+
+      zoneSelect.innerHTML = `
+        <option value="ALL">Todas mis zonas (${availableZones.length})</option>
+        ${availableZones.map(z => `<option value="${escapeAttr(z)}">${escapeHtml(z)}</option>`).join('')}
+      `;
+      if ([...zoneSelect.options].some(o => o.value === currentZoneVal)) {
+        zoneSelect.value = currentZoneVal;
+      }
+
+      const selectedZone = zoneSelect.value;
+      const selectedStatus = document.getElementById('tech-status-filter').value;
+
+      const completedCount = crewOrders.filter(o => o.status === 'Completado').length;
+      const pendingCount = crewOrders.filter(o => o.status !== 'Completado').length;
+
+      document.getElementById('tech-summary-badges').innerHTML = `
+        <span class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200">
+          Total hoy: ${crewOrders.length}
+        </span>
+        <span class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300">
+          Por cerrar: ${pendingCount}
+        </span>
+        <span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+          Completadas: ${completedCount}
+        </span>
+      `;
+
+      const filtered = crewOrders.filter(o => {
+        const matchZone = selectedZone === 'ALL' || o.zone === selectedZone;
+        const matchStatus = selectedStatus === 'ALL' || o.status === selectedStatus;
+        return matchZone && matchStatus;
+      });
+
+      const listEl = document.getElementById('tech-orders-list');
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center">
+            <p class="text-slate-300 font-semibold">No hay órdenes con este filtro para ${escapeHtml(crew.name)}.</p>
+            <p class="text-xs text-slate-400 mt-1">Cambia el filtro de zona o estado para ver otras visitas.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(order => {
+        const badgeStyle = STATUS_STYLES[order.status] || STATUS_STYLES['Pendiente'];
+        const waUrl = buildWhatsappUrl(order.phone, order.client, order.code);
+
+        return `
+          <article class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-md flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+              <!-- Cabecera de tarjeta -->
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-800 text-cyan-300 border border-slate-700">
+                      ${escapeHtml(order.code)}
+                    </span>
+                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-slate-800/80 text-slate-300">
+                      ${escapeHtml(order.type)}
+                    </span>
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-200 border border-amber-500/25">
+                      📍 ${escapeHtml(order.zone)}
+                    </span>
+                  </div>
+                  <h3 class="text-lg font-bold text-white mt-2">${escapeHtml(order.client)}</h3>
+                  ${order.cedula ? `<div class="text-xs text-slate-400">C.I.: <span class="text-slate-200 font-medium">${escapeHtml(order.cedula)}</span></div>` : ''}
+                </div>
+                <span class="shrink-0 text-xs font-bold px-3 py-1 rounded-full border ${badgeStyle}">
+                  ${escapeHtml(order.status)}
+                </span>
+              </div>
+
+              <!-- Teléfono con botones rápidos de Llamar y WhatsApp -->
+              ${order.phone ? `
+                <div class="flex flex-wrap items-center gap-2 bg-slate-800/60 border border-slate-700/70 rounded-xl p-2.5">
+                  <span class="text-xs sm:text-sm font-semibold text-white mr-auto">📞 ${escapeHtml(order.phone)}</span>
+                  <a
+                    href="tel:${escapeAttr(order.phone)}"
+                    class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white transition"
+                  >
+                    Llamar
+                  </a>
+                  ${waUrl ? `
+                    <a
+                      href="${waUrl}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition"
+                    >
+                      WhatsApp
+                    </a>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              <!-- Dirección y Punto de referencia -->
+              <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 space-y-1.5 text-xs sm:text-sm">
+                <div>
+                  <span class="text-slate-400 font-semibold">Dirección:</span>
+                  <span class="text-slate-100">${escapeHtml(order.address || 'Sin dirección')}</span>
+                </div>
+                ${order.reference ? `
+                  <div>
+                    <span class="text-cyan-400 font-semibold">Punto de Ref.:</span>
+                    <span class="text-slate-200">${escapeHtml(order.reference)}</span>
+                  </div>
+                ` : ''}
+                ${order.email ? `
+                  <div class="text-xs text-slate-400 truncate">
+                    <span class="font-semibold">Correo:</span> ${escapeHtml(order.email)}
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- Datos comerciales: Plan, Costo, Pago, Vendedor -->
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-800/50 rounded-xl p-2.5 border border-slate-800">
+                  <span class="text-slate-400 block">Plan / Costo</span>
+                  <span class="text-white font-semibold">${escapeHtml(order.plan || '—')} ${order.cost ? `(${escapeHtml(order.cost)})` : ''}</span>
+                </div>
+                <div class="bg-slate-800/50 rounded-xl p-2.5 border border-slate-800">
+                  <span class="text-slate-400 block">Pago / Vendedor</span>
+                  <span class="text-white font-semibold">${escapeHtml(order.paymentMethod || '—')} ${order.seller ? `• ${escapeHtml(order.seller)}` : ''}</span>
+                </div>
+              </div>
+
+              ${order.notes ? `
+                <div class="bg-amber-500/10 border border-amber-500/25 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-amber-100">
+                  <span class="font-semibold text-amber-300">Nota:</span> ${escapeHtml(order.notes)}
+                </div>
+              ` : ''}
+
+              <!-- Botones táctiles grandes para cambiar estado -->
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                  Cambiar estado de visita
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  ${STATUS_LIST.map(st => {
+                    const isCurrent = order.status === st;
+                    return `
+                      <button
+                        type="button"
+                        onclick="updateOrderStatus('${order.id}', '${st}')"
+                        class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border transition ${
+                          isCurrent
+                            ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow'
+                            : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+                        }"
+                      >
+                        ${st}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Campos técnicos de campo: NAP, Puerto, Metros de fibra, Serial ONT y Observación -->
+            <div class="pt-3 border-t border-slate-800 space-y-3">
+              <div class="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                Reporte Técnico en Sitio
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="nap-${order.id}" class="block text-xs font-semibold text-slate-400 mb-1">
+                    NAP / Caja
+                  </label>
+                  <input
+                    id="nap-${order.id}"
+                    type="text"
+                    value="${escapeAttr(order.nap || '')}"
+                    placeholder="Ej. NAP-04"
+                    class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div>
+                  <label for="port-${order.id}" class="block text-xs font-semibold text-slate-400 mb-1">
+                    Puerto NAP
+                  </label>
+                  <input
+                    id="port-${order.id}"
+                    type="text"
+                    value="${escapeAttr(order.port || '')}"
+                    placeholder="Ej. P-03"
+                    class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div>
+                  <label for="fiber-${order.id}" class="block text-xs font-semibold text-slate-400 mb-1">
+                    Metros de fibra
+                  </label>
+                  <input
+                    id="fiber-${order.id}"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value="${order.fiberMeters ?? 0}"
+                    class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div>
+                  <label for="ont-${order.id}" class="block text-xs font-semibold text-slate-400 mb-1">
+                    Serial ONT
+                  </label>
+                  <input
+                    id="ont-${order.id}"
+                    type="text"
+                    value="${escapeAttr(order.ontSerial || '')}"
+                    placeholder="Ej. HWTC12345"
+                    class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+              </div>
+              <div>
+                <label for="tech-note-${order.id}" class="block text-xs font-semibold text-slate-400 mb-1">
+                  Observaciones técnicas
+                </label>
+                <input
+                  id="tech-note-${order.id}"
+                  type="text"
+                  value="${escapeAttr(order.notes || '')}"
+                  placeholder="Potencia óptica (-18 dBm), precintos, motivo de novedad..."
+                  class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onclick="saveTechReport('${order.id}')"
+                  class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow"
+                >
+                  Guardar reporte técnico
+                </button>
+                <button
+                  type="button"
+                  onclick="openEditOrderModal('${order.id}')"
+                  class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 font-bold text-sm transition"
+                >
+                  Editar datos / corregir
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    const _origRenderTechView = renderTechView;
+    renderTechView = function() {
+      _origRenderTechView();
+      if (activeTechSubtab === 'summary') renderTechSummary();
+    };
+
+    function updateOrderStatus(orderId, newStatus) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order || !canModifyOrder(order)) {
+        showToast('No tienes permiso para modificar esta orden.', 'error');
+        return;
+      }
+      order.status = newStatus;
+      persistState();
+      apiPatch('/api/orders/' + encodeURIComponent(order.id), { status: newStatus });
+      showToast(`Orden ${order.code} marcada como "${newStatus}".`, 'success');
+      if (state.currentView === 'tech') {
+        renderTechView();
+      } else {
+        renderDispatchView();
+      }
+    }
+
+    function saveTechReport(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order || !canModifyOrder(order)) {
+        showToast('No tienes permiso para editar esta orden.', 'error');
+        return;
+      }
+
+      const napInput = document.getElementById(`nap-${orderId}`);
+      const portInput = document.getElementById(`port-${orderId}`);
+      const fiberInput = document.getElementById(`fiber-${orderId}`);
+      const ontInput = document.getElementById(`ont-${orderId}`);
+      const noteInput = document.getElementById(`tech-note-${orderId}`);
+
+      const meters = Number(fiberInput?.value);
+      order.nap = (napInput?.value || '').trim();
+      order.port = (portInput?.value || '').trim();
+      order.fiberMeters = Number.isFinite(meters) && meters >= 0 ? meters : 0;
+      order.ontSerial = (ontInput?.value || '').trim();
+      order.notes = (noteInput?.value || '').trim();
+
+      persistState();
+      apiPatch('/api/orders/' + encodeURIComponent(order.id), { nap: order.nap, port: order.port, fiberMeters: order.fiberMeters, ontSerial: order.ontSerial, notes: order.notes });
+      showToast(`Reporte guardado en la orden ${order.code}.`, 'success');
+    }
+
+    function renderDispatchView() {
+      renderDispatchKPIs();
+      populateCrewSelects();
+      renderZonesConfig();
+      renderDispatchTable();
+    }
+
+    function getDispatchFilteredOrders() {
+      const dateFilter = document.getElementById('filter-date')?.value || '';
+      const crewFilter = document.getElementById('filter-crew')?.value || 'ALL';
+      const zoneFilter = document.getElementById('filter-zone')?.value || 'ALL';
+      const typeFilter = document.getElementById('filter-type')?.value || 'ALL';
+      const statusFilter = document.getElementById('filter-status')?.value || 'ALL';
+
+      return state.orders.filter(o => {
+        if (dateFilter && o.date !== dateFilter) return false;
+        if (crewFilter !== 'ALL' && o.crewId !== crewFilter) return false;
+        if (zoneFilter !== 'ALL' && o.zone !== zoneFilter) return false;
+        if (typeFilter !== 'ALL' && o.type !== typeFilter) return false;
+        if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
+        return true;
+      });
+    }
+
+    function renderDispatchKPIs() {
+      const dateFilter = document.getElementById('filter-date')?.value || '';
+      const baseOrders = dateFilter ? state.orders.filter(o => o.date === dateFilter) : state.orders;
+      const total = baseOrders.length;
+      const completed = baseOrders.filter(o => o.status === 'Completado').length;
+      const notCompleted = total - completed;
+      const issues = baseOrders.filter(o => o.status === 'Novedad').length;
+      const totalMeters = baseOrders.reduce((acc, o) => acc + (Number(o.fiberMeters) || 0), 0);
+
+      const summaryBadges = document.getElementById('dispatch-date-summary-badges');
+      if (summaryBadges) {
+        summaryBadges.innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300">
+            ${dateFilter ? `📅 ${escapeHtml(dateFilter)}` : '📅 Todas las fechas'}
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+            ✅ Completadas: ${completed}
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300">
+            ⏳ No completadas: ${notCompleted}
+          </span>
+        `;
+      }
+
+      document.getElementById('dispatch-kpis').innerHTML = `
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs font-semibold text-slate-400">Órdenes Totales</div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-white mt-1">${total}</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs font-semibold text-slate-400">Completadas</div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1">${completed}</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs font-semibold text-slate-400">Con Novedad</div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-rose-400 mt-1">${issues}</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs font-semibold text-slate-400">Fibra Reportada</div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-cyan-400 mt-1">${totalMeters} m</div>
+        </div>
+      `;
+    }
+
+    function populateCrewSelects() {
+      const orderCrewSelect = document.getElementById('order-crew');
+      const prevOrderCrew = orderCrewSelect.value || state.crews[0]?.id;
+      orderCrewSelect.innerHTML = state.crews
+        .map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)
+        .join('');
+      if ([...orderCrewSelect.options].some(o => o.value === prevOrderCrew)) {
+        orderCrewSelect.value = prevOrderCrew;
+      }
+      populateOrderZoneOptions();
+
+      const filterCrewSelect = document.getElementById('filter-crew');
+      const prevFilterCrew = filterCrewSelect.value || 'ALL';
+      filterCrewSelect.innerHTML = `
+        <option value="ALL">Todas las cuadrillas</option>
+        ${state.crews.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')}
+      `;
+      if ([...filterCrewSelect.options].some(o => o.value === prevFilterCrew)) {
+        filterCrewSelect.value = prevFilterCrew;
+      }
+
+      const filterZoneSelect = document.getElementById('filter-zone');
+      const prevFilterZone = filterZoneSelect.value || 'ALL';
+      const allZones = [...new Set([...state.crews.flatMap(c => c.zones), ...state.orders.map(o => o.zone).filter(Boolean)])];
+      filterZoneSelect.innerHTML = `
+        <option value="ALL">Todas las zonas</option>
+        ${allZones.map(z => `<option value="${escapeAttr(z)}">${escapeHtml(z)}</option>`).join('')}
+      `;
+      if ([...filterZoneSelect.options].some(o => o.value === prevFilterZone)) {
+        filterZoneSelect.value = prevFilterZone;
+      }
+    }
+
+    function populateOrderZoneOptions() {
+      const crewId = document.getElementById('order-crew').value;
+      const crew = getCrewById(crewId);
+      const zoneSelect = document.getElementById('order-zone');
+      const zones = [...new Set([...(crew?.zones || []), 'SANTA CRUZ', 'SISIPA'])];
+      zoneSelect.innerHTML = zones
+        .map(z => `<option value="${escapeAttr(z)}">${escapeHtml(z)}</option>`)
+        .join('');
+    }
+
+    function renderZonesConfig() {
+      const container = document.getElementById('zones-config-list');
+      container.innerHTML = state.crews.map(crew => `
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="zones-input-${crew.id}" class="block text-xs font-bold text-cyan-300 truncate">
+              ${escapeHtml(crew.name)}
+            </label>
+            ${state.crews.length > 1 ? `
+              <button
+                type="button"
+                onclick="deleteCrewGroup('${crew.id}')"
+                class="px-2 py-0.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-[11px] font-semibold transition shrink-0"
+              >
+                Eliminar
+              </button>
+            ` : ''}
+          </div>
+          <input
+            id="zones-input-${crew.id}"
+            type="text"
+            value="${escapeAttr(crew.zones.join(', '))}"
+            placeholder="SANTA CRUZ, SISIPA, BARUTA"
+            class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400"
+          />
+        </div>
+      `).join('');
+    }
+
+    function saveZonesConfig() {
+      const pins = getPins();
+      state.crews = state.crews.map(crew => {
+        const input = document.getElementById(`zones-input-${crew.id}`);
+        const raw = (input?.value || '')
+          .split(',')
+          .map(z => z.trim())
+          .filter(Boolean);
+        return {
+          ...crew,
+          zones: raw.length ? raw : ['GENERAL'],
+          pin: pins[crew.id] || crew.pin || ''
+        };
+      });
+      persistState();
+      apiPost('/api/zones', { crews: state.crews });
+      populateCrewSelects();
+      populateLoginRoles();
+      renderDispatchTable();
+      showToast('Zonas y grupos actualizados.', 'success');
+    }
+
+    async function addNewCrewGroup() {
+      if (getSessionRole() !== 'dispatch') return;
+      const nameInput = document.getElementById('new-crew-name');
+      const zonesInput = document.getElementById('new-crew-zones');
+      const pinInput = document.getElementById('new-crew-pin');
+
+      const name = (nameInput?.value || '').trim();
+      if (!name) {
+        showToast('Escribe el nombre del nuevo grupo.', 'error');
+        return;
+      }
+      const zones = (zonesInput?.value || '')
+        .split(',')
+        .map(z => z.trim())
+        .filter(Boolean);
+      const finalZones = zones.length ? zones : ['GENERAL'];
+      const customPin = (pinInput?.value || '').trim();
+
+      let createdCrew = null;
+      try {
+        const res = await fetch('/api/crews', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, zones: finalZones, pin: customPin })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.crew) createdCrew = data.crew;
+        }
+      } catch (e) {}
+
+      if (!createdCrew) {
+        let n = state.crews.length + 1;
+        while (state.crews.some(c => c.id === 'c' + n)) n++;
+        createdCrew = {
+          id: 'c' + n,
+          name,
+          zones: finalZones,
+          pin: customPin || String(n).repeat(4)
+        };
+      }
+
+      state.crews.push(createdCrew);
+      const pins = getPins();
+      pins[createdCrew.id] = createdCrew.pin;
+      localStorage.setItem('fibrafield_pins_v1', JSON.stringify(pins));
+
+      nameInput.value = '';
+      zonesInput.value = '';
+      pinInput.value = '';
+
+      persistState();
+      populateLoginRoles();
+      renderPinsInputs();
+      renderDispatchView();
+      renderTechView();
+      showToast(`Grupo "${createdCrew.name}" agregado (PIN: ${createdCrew.pin}).`, 'success');
+    }
+
+    async function deleteCrewGroup(crewId) {
+      if (getSessionRole() !== 'dispatch') return;
+      if (state.crews.length <= 1) {
+        showToast('Debe quedar al menos un grupo activo.', 'error');
+        return;
+      }
+      const crew = getCrewById(crewId);
+      const assignedOrders = state.orders.filter(o => o.crewId === crewId);
+      if (assignedOrders.length > 0) {
+        showToast(`Este grupo tiene ${assignedOrders.length} orden(es) asignada(s). Reasígnalas antes de eliminar.`, 'error');
+        return;
+      }
+
+      try {
+        await fetch('/api/crews/' + encodeURIComponent(crewId), { method: 'DELETE' });
+      } catch (e) {}
+
+      state.crews = state.crews.filter(c => c.id !== crewId);
+      if (state.selectedTechCrewId === crewId) {
+        state.selectedTechCrewId = state.crews[0]?.id || 'c1';
+      }
+      const pins = getPins();
+      delete pins[crewId];
+      localStorage.setItem('fibrafield_pins_v1', JSON.stringify(pins));
+
+      persistState();
+      populateLoginRoles();
+      renderPinsInputs();
+      renderDispatchView();
+      renderTechView();
+      showToast(`Grupo "${crew?.name || crewId}" eliminado.`, 'success');
+    }
+
+    function handleCreateOrder(event) {
+      event.preventDefault();
+      const code = document.getElementById('order-code').value.trim();
+      const type = document.getElementById('order-type').value;
+      const crewId = document.getElementById('order-crew').value;
+      const zone = document.getElementById('order-zone').value;
+      const client = document.getElementById('order-client').value.trim();
+      const cedula = document.getElementById('order-cedula').value.trim();
+      const phone = document.getElementById('order-phone').value.trim();
+      const email = document.getElementById('order-email').value.trim();
+      const plan = document.getElementById('order-plan').value.trim();
+      const cost = document.getElementById('order-cost').value.trim();
+      const paymentMethod = document.getElementById('order-payment').value.trim();
+      const seller = document.getElementById('order-seller').value.trim();
+      const address = document.getElementById('order-address').value.trim();
+      const reference = document.getElementById('order-reference').value.trim();
+      const notes = document.getElementById('order-notes').value.trim();
+
+      if (!code || !client || !address) {
+        showToast('Completa orden, cliente y dirección.', 'error');
+        return;
+      }
+
+      const newOrder = normalizeOrderObject({
+        id: code + '-' + Date.now(),
+        code,
+        type,
+        crewId,
+        zone,
+        client,
+        cedula,
+        phone,
+        email,
+        plan,
+        cost,
+        paymentMethod,
+        seller,
+        address,
+        reference,
+        status: 'Pendiente',
+        notes
+      });
+
+      state.orders.unshift(newOrder);
+      persistState();
+      apiPost('/api/orders', newOrder);
+      event.target.reset();
+      populateOrderZoneOptions();
+      renderDispatchView();
+      showToast(`Orden ${code} asignada correctamente.`, 'success');
+    }
+
+    function deleteOrder(orderId) {
+      const target = state.orders.find(o => o.id === orderId);
+      state.orders = state.orders.filter(o => o.id !== orderId);
+      persistState();
+      fetch('/api/orders/' + encodeURIComponent(orderId), { method: 'DELETE' }).catch(() => {});
+      renderDispatchView();
+      showToast(`Orden ${target?.code || ''} eliminada.`, 'info');
+    }
+
+    function renderDispatchTable() {
+      const filtered = getDispatchFilteredOrders();
+
+      const tbody = document.getElementById('dispatch-orders-tbody');
+      const mobileList = document.getElementById('dispatch-orders-mobile');
+      if (filtered.length === 0) {
+        if (mobileList) {
+          mobileList.innerHTML = `
+            <div class="py-6 px-4 text-center text-sm text-slate-400 bg-slate-950/60 border border-slate-800 rounded-xl">
+              No hay órdenes que coincidan con los filtros seleccionados.
+            </div>
+          `;
+        }
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-8 text-center text-slate-400">
+              No hay órdenes que coincidan con los filtros seleccionados.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      if (mobileList) {
+        mobileList.innerHTML = filtered.map(o => {
+          const crew = getCrewById(o.crewId);
+          const badgeStyle = STATUS_STYLES[o.status] || STATUS_STYLES['Pendiente'];
+          return `
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-cyan-300 text-sm">${escapeHtml(o.code)}</span>
+                    <span class="text-xs px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">${escapeHtml(o.type)}</span>
+                    <span class="text-xs text-slate-400">📅 ${escapeHtml(o.date || '')}</span>
+                  </div>
+                  <div class="font-bold text-white text-base mt-1">${escapeHtml(o.client)}</div>
+                  <div class="text-xs text-slate-400">${o.cedula ? `CI: ${escapeHtml(o.cedula)} • ` : ''}${escapeHtml(o.phone || '')}</div>
+                </div>
+                <select
+                  aria-label="Estado móvil ${escapeAttr(o.code)}"
+                  onchange="updateOrderStatus('${o.id}', this.value)"
+                  class="text-xs font-bold px-2.5 py-2 rounded-xl border bg-slate-900 ${badgeStyle}"
+                >
+                  ${STATUS_LIST.map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </div>
+
+              <div class="text-xs text-slate-300 space-y-1 bg-slate-900/80 border border-slate-800/80 rounded-lg p-2.5">
+                <div><span class="text-amber-300 font-semibold">📍 ${escapeHtml(o.zone)}</span> • <span class="text-white">${escapeHtml(crew?.name || 'Sin asignar')}</span></div>
+                <div class="text-white">${escapeHtml(o.address)}</div>
+                ${o.reference ? `<div class="text-cyan-300/90">Ref: ${escapeHtml(o.reference)}</div>` : ''}
+                <div class="text-slate-400 pt-0.5">Plan: <span class="text-white font-semibold">${escapeHtml(o.plan || '—')}</span> ${o.cost ? `(${escapeHtml(o.cost)})` : ''} ${o.seller ? `• Vend: ${escapeHtml(o.seller)}` : ''}</div>
+                <div class="text-slate-400">NAP: <span class="text-white font-semibold">${escapeHtml(o.nap || '—')}</span> • Pto: <span class="text-white font-semibold">${escapeHtml(o.port || '—')}</span> • ${Number(o.fiberMeters) || 0} m • ONT: ${escapeHtml(o.ontSerial || '—')}</div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onclick="openEditOrderModal('${o.id}')"
+                  class="py-2.5 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-bold transition"
+                >
+                  ✏️ Editar
+                </button>
+                <button
+                  type="button"
+                  onclick="deleteOrder('${o.id}')"
+                  class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold transition"
+                >
+                  🗑️ Eliminar
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      tbody.innerHTML = filtered.map(o => {
+        const crew = getCrewById(o.crewId);
+        const badgeStyle = STATUS_STYLES[o.status] || STATUS_STYLES['Pendiente'];
+        return `
+          <tr class="hover:bg-slate-800/40 transition align-top">
+            <td class="py-3 px-3 whitespace-nowrap">
+              <div class="font-bold text-cyan-300">${escapeHtml(o.code)}</div>
+              <div class="text-xs text-slate-400">${escapeHtml(o.type)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">📅 ${escapeHtml(o.date || '')}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-semibold text-white">${escapeHtml(crew?.name || 'Sin asignar')}</div>
+              <div class="text-xs text-amber-300 font-semibold">📍 ${escapeHtml(o.zone)}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-semibold text-white">${escapeHtml(o.client)}</div>
+              <div class="text-xs text-slate-400">
+                ${o.cedula ? `CI: ${escapeHtml(o.cedula)} • ` : ''}${escapeHtml(o.phone || '')}
+              </div>
+              ${o.email ? `<div class="text-xs text-slate-500">${escapeHtml(o.email)}</div>` : ''}
+            </td>
+            <td class="py-3 px-3 max-w-xs">
+              <div class="text-white text-xs sm:text-sm">${escapeHtml(o.address)}</div>
+              ${o.reference ? `<div class="text-xs text-cyan-300/90 mt-0.5">Ref: ${escapeHtml(o.reference)}</div>` : ''}
+            </td>
+            <td class="py-3 px-3 text-xs">
+              <div class="text-white font-semibold">${escapeHtml(o.plan || '—')} ${o.cost ? `(${escapeHtml(o.cost)})` : ''}</div>
+              <div class="text-slate-400">${escapeHtml(o.paymentMethod || '')}</div>
+              ${o.seller ? `<div class="text-slate-400">Vend: ${escapeHtml(o.seller)}</div>` : ''}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <select
+                aria-label="Estado de orden ${escapeAttr(o.code)}"
+                onchange="updateOrderStatus('${o.id}', this.value)"
+                class="text-xs font-bold px-2.5 py-1.5 rounded-lg border bg-slate-900 ${badgeStyle}"
+              >
+                ${STATUS_LIST.map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+              </select>
+            </td>
+            <td class="py-3 px-3 text-xs text-slate-300 whitespace-nowrap">
+              <div>NAP: <span class="text-white font-semibold">${escapeHtml(o.nap || '—')}</span> • Pto: <span class="text-white font-semibold">${escapeHtml(o.port || '—')}</span></div>
+              <div>${Number(o.fiberMeters) || 0} m • ONT: ${escapeHtml(o.ontSerial || '—')}</div>
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap space-x-1.5">
+              <button
+                type="button"
+                onclick="openEditOrderModal('${o.id}')"
+                class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition"
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                onclick="deleteOrder('${o.id}')"
+                class="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold transition"
+              >
+                Eliminar
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Abre y cierra el modal de importación rápida desde WhatsApp.
+     */
+    function openWhatsappModal() {
+      document.getElementById('whatsapp-modal').classList.remove('hidden');
+    }
+
+    function closeWhatsappModal() {
+      document.getElementById('whatsapp-modal').classList.add('hidden');
+    }
+
+    /**
+     * Parsea bloques de texto pegados desde WhatsApp (como los que envía ventas)
+     * y los convierte automáticamente en órdenes estructuradas.
+     */
+    function parseAndAddWhatsappOrders() {
+      const rawText = (document.getElementById('whatsapp-raw-text').value || '').trim();
+      if (!rawText) {
+        showToast('Pega primero el texto con las actividades.', 'error');
+        return;
+      }
+
+      // Divide bloques numerados (ej: "1 SANTA CRUZ", "2 SISIPA", etc.) o por "Nombre:"
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const blocks = [];
+      let currentBlock = null;
+
+      for (const line of lines) {
+        // Detecta inicio de bloque numerado como "1 SANTA CRUZ" o "2 SISIPA"
+        const headerMatch = line.match(/^(\d+)\s+([A-ZÁÉÍÓÚÑ\s]{3,})$/i);
+        if (headerMatch && !line.includes(':')) {
+          if (currentBlock) blocks.push(currentBlock);
+          currentBlock = { zone: headerMatch[2].trim().toUpperCase(), lines: [] };
+          continue;
+        }
+        // Si empieza con "Nombre:" y ya había un bloque con nombre, abre uno nuevo
+        if (/^[^a-zA-Z0-9]*nombres?\s*:/i.test(line) && currentBlock && currentBlock.hasName) {
+          blocks.push(currentBlock);
+          currentBlock = { zone: currentBlock.zone || 'GENERAL', lines: [] };
+        }
+        if (!currentBlock) {
+          currentBlock = { zone: 'GENERAL', lines: [] };
+        }
+        if (/^[^a-zA-Z0-9]*nombres?\s*:/i.test(line)) {
+          currentBlock.hasName = true;
+        }
+        currentBlock.lines.push(line);
+      }
+      if (currentBlock) blocks.push(currentBlock);
+
+      if (blocks.length === 0) {
+        showToast('No se pudieron detectar órdenes en el texto.', 'error');
+        return;
+      }
+
+      const startNumber = state.orders.length + 1;
+      const created = blocks.map((blk, idx) => {
+        const data = {
+          code: `ORD-${String(startNumber + idx).padStart(3, '0')}`,
+          zone: blk.zone,
+          type: 'Instalación',
+          status: 'Pendiente'
+        };
+        const extraNotes = [];
+
+        for (const rawLine of blk.lines) {
+          // Limpia emojis iniciales antes de la etiqueta
+          const cleanLine = rawLine.replace(/^[^\wÁÉÍÓÚáéíóúÑñ]+/, '').trim();
+          const sepIndex = cleanLine.indexOf(':');
+          if (sepIndex === -1) {
+            if (/video/i.test(cleanLine)) extraNotes.push(cleanLine);
+            continue;
+          }
+          const key = cleanLine.slice(0, sepIndex).trim().toLowerCase();
+          const val = cleanLine.slice(sepIndex + 1).trim();
+          if (!val) continue;
+
+          if (key.startsWith('nombre')) data.nombre = val;
+          else if (key.startsWith('apellido')) data.apellido = val;
+          else if (key.startsWith('cédula') || key.startsWith('cedula')) data.cedula = val;
+          else if (key.startsWith('teléfono') || key.startsWith('telefono')) data.phone = val;
+          else if (key.startsWith('dirección') || key.startsWith('direccion')) data.address = val;
+          else if (key.startsWith('correo')) data.email = val;
+          else if (key.includes('referencia')) data.reference = val;
+          else if (key === 'plan' || key === 'precio') data.plan = val;
+          else if (key.startsWith('costo')) data.cost = val;
+          else if (key.includes('pago')) data.paymentMethod = val;
+          else if (key.startsWith('vendedor') || key.startsWith('promotor')) data.seller = val;
+          else if (key === 'nap') data.nap = val;
+          else if (key === 'puerto') data.port = val;
+        }
+
+        if (extraNotes.length) data.notes = extraNotes.join(' | ');
+        return normalizeOrderObject(data, startNumber + idx);
+      });
+
+      state.orders = [...created, ...state.orders];
+      persistState();
+      apiPost('/api/orders', created);
+      document.getElementById('whatsapp-raw-text').value = '';
+      closeWhatsappModal();
+      renderDispatchView();
+      renderTechView();
+      showToast(`Se cargaron ${created.length} órdenes desde WhatsApp.`, 'success');
+    }
+
+    /**
+     * Exporta el estado completo (cuadrillas y órdenes) a un archivo JSON.
+     */
+    function exportJSON() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        crews: state.crews,
+        orders: state.orders
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, `fibrafield-respaldo-${formatDateStamp()}.json`);
+      showToast('Respaldo JSON descargado.', 'success');
+    }
+
+    /**
+     * Exporta las órdenes a un archivo CSV con todas las columnas reales.
+     */
+    function exportCSV() {
+      const headers = [
+        'Orden', 'Fecha', 'Zona', 'Cuadrilla', 'Tipo', 'Estatus',
+        'Cliente', 'Cedula', 'Telefono', 'Correo', 'Direccion', 'PuntoReferencia',
+        'Plan', 'CostoInstalacion', 'MetodoPago', 'Vendedor',
+        'NAP', 'Puerto', 'MetrosFibra', 'SerialONT', 'Observaciones'
+      ];
+      const rows = state.orders.map(o => {
+        const crewName = getCrewById(o.crewId)?.name || '';
+        return [
+          o.code, o.date, o.zone, crewName, o.type, o.status,
+          o.client, o.cedula, o.phone, o.email, o.address, o.reference,
+          o.plan, o.cost, o.paymentMethod, o.seller,
+          o.nap, o.port, o.fiberMeters ?? 0, o.ontSerial, o.notes
+        ].map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      downloadBlob(blob, `fibrafield-ordenes-${formatDateStamp()}.csv`);
+      showToast('Archivo CSV descargado.', 'success');
+    }
+
+    /**
+     * Importador universal de JSON: acepta array directo [...], { orders: [...] },
+     * { ordenes: [...] }, con o sin { crews } o { zones }, y normaliza todos los campos.
+     */
+    function importJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(String(e.target?.result || ''));
+          let rawOrders = null;
+
+          if (Array.isArray(parsed)) {
+            rawOrders = parsed;
+          } else if (parsed && typeof parsed === 'object') {
+            rawOrders = parsed.orders || parsed.ordenes || parsed.items || parsed.data || null;
+
+            if (Array.isArray(parsed.crews) && parsed.crews.length > 0) {
+              state.crews = parsed.crews;
+            } else if (parsed.zones && typeof parsed.zones === 'object') {
+              Object.entries(parsed.zones).forEach(([crewName, zoneVal]) => {
+                const cId = resolveCrewId(crewName);
+                const crew = getCrewById(cId);
+                if (crew) {
+                  const zoneList = Array.isArray(zoneVal)
+                    ? zoneVal
+                    : String(zoneVal).split(',').map(z => z.trim()).filter(Boolean);
+                  if (zoneList.length) crew.zones = zoneList;
+                }
+              });
+            }
+          }
+
+          if (!Array.isArray(rawOrders)) {
+            throw new Error('No se encontró una lista de órdenes en el JSON.');
+          }
+
+          state.orders = rawOrders.map((item, idx) => normalizeOrderObject(item, idx));
+          persistState();
+          renderDispatchView();
+          renderTechView();
+          showToast(`Se importaron ${state.orders.length} órdenes correctamente.`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('No se pudo leer el JSON: ' + err.message, 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /**
+     * Importador universal de CSV: soporta comas o punto y coma y comillas escapadas.
+     */
+    function importCSV(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const text = String(e.target?.result || '').replace(/^\uFEFF/, '').trim();
+          const rows = parseCsvRows(text);
+          if (rows.length < 2) {
+            throw new Error('El archivo CSV está vacío o no tiene filas de datos.');
+          }
+
+          const headers = rows[0].map(h => normalizeHeaderKey(h));
+          const imported = rows.slice(1)
+            .filter(r => r.some(cell => String(cell).trim() !== ''))
+            .map((r, idx) => {
+              const obj = {};
+              headers.forEach((key, colIdx) => {
+                if (key) obj[key] = r[colIdx] ?? '';
+              });
+              return normalizeOrderObject(obj, idx);
+            });
+
+          state.orders = imported;
+          persistState();
+          renderDispatchView();
+          renderTechView();
+          showToast(`Se importaron ${imported.length} órdenes desde CSV.`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Error al importar CSV: ' + err.message, 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function normalizeHeaderKey(header) {
+      const h = String(header || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '');
+
+      const map = {
+        id: 'id',
+        orden: 'code',
+        code: 'code',
+        ticket: 'code',
+        fecha: 'date',
+        date: 'date',
+        zona: 'zone',
+        zone: 'zone',
+        cuadrilla: 'cuadrilla',
+        crew: 'cuadrilla',
+        tipo: 'type',
+        type: 'type',
+        estatus: 'status',
+        estado: 'status',
+        status: 'status',
+        cliente: 'client',
+        client: 'client',
+        cedula: 'cedula',
+        telefono: 'phone',
+        phone: 'phone',
+        correo: 'email',
+        email: 'email',
+        direccion: 'address',
+        address: 'address',
+        puntoreferencia: 'reference',
+        referencia: 'reference',
+        reference: 'reference',
+        plan: 'plan',
+        costoinstalacion: 'cost',
+        costo: 'cost',
+        cost: 'cost',
+        metodopago: 'paymentMethod',
+        vendedor: 'seller',
+        promotora: 'seller',
+        nap: 'nap',
+        puerto: 'port',
+        port: 'port',
+        metrosfibra: 'fiberMeters',
+        metros: 'fiberMeters',
+        meters: 'fiberMeters',
+        serialont: 'ontSerial',
+        ont: 'ontSerial',
+        observaciones: 'notes',
+        notas: 'notes',
+        notes: 'notes'
+      };
+      return map[h] || h;
+    }
+
+    function parseCsvRows(text) {
+      const firstLine = text.split(/\r?\n/)[0] || '';
+      const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === delimiter) {
+            row.push(field);
+            field = '';
+          } else if (ch === '\n') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+          } else if (ch !== '\r') {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    /**
+     * Restaura las 6 actividades de hoy y las zonas reales por cuadrilla.
+     */
+    function resetDemoData() {
+      state.crews = structuredClone(DEFAULT_CREWS);
+      state.orders = structuredClone(DEFAULT_ORDERS);
+      state.selectedTechCrewId = 'c1';
+      persistState();
+      apiPost('/api/load-today', {});
+      renderDispatchView();
+      renderTechView();
+      showToast('Se cargaron las 6 actividades de hoy (SANTA CRUZ y SISIPA).', 'success');
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function formatDateStamp() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    // Inicialización al cargar la página
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      populateLoginRoles();
+      renderTechView();
+      renderDispatchView();
+      renderSellersView();
+      applySessionPermissions();
+      syncFromServer();
+    });
+
+    // ==================== EDICIÓN DE ÓRDENES Y VISTA VENDEDORAS (SOLO LECTURA) ====================
+    function openEditOrderModal(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order || !canModifyOrder(order)) {
+        showToast('No tienes permiso para editar esta orden.', 'error');
+        return;
+      }
+
+      const crewSelect = document.getElementById('edit-order-crew');
+      crewSelect.innerHTML = state.crews
+        .map(c => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.name)}</option>`)
+        .join('');
+
+      document.getElementById('edit-order-internal-id').value = order.id;
+      document.getElementById('edit-order-code').value = order.code || '';
+      document.getElementById('edit-order-type').value = order.type || 'Instalación';
+      document.getElementById('edit-order-status').value = order.status || 'Pendiente';
+      document.getElementById('edit-order-crew').value = order.crewId || (state.crews[0]?.id || 'c1');
+      document.getElementById('edit-order-zone').value = order.zone || '';
+      document.getElementById('edit-order-client').value = order.client || '';
+      document.getElementById('edit-order-cedula').value = order.cedula || '';
+      document.getElementById('edit-order-phone').value = order.phone || '';
+      document.getElementById('edit-order-email').value = order.email || '';
+      document.getElementById('edit-order-plan').value = order.plan || '';
+      document.getElementById('edit-order-cost').value = order.cost || '';
+      document.getElementById('edit-order-payment').value = order.paymentMethod || '';
+      document.getElementById('edit-order-seller').value = order.seller || '';
+      document.getElementById('edit-order-address').value = order.address || '';
+      document.getElementById('edit-order-reference').value = order.reference || '';
+      document.getElementById('edit-order-nap').value = order.nap || '';
+      document.getElementById('edit-order-port').value = order.port || '';
+      document.getElementById('edit-order-fiber').value = Number(order.fiberMeters) || 0;
+      document.getElementById('edit-order-ont').value = order.ontSerial || '';
+      document.getElementById('edit-order-notes').value = order.notes || '';
+
+      document.getElementById('edit-order-modal').classList.remove('hidden');
+    }
+
+    function closeEditOrderModal() {
+      document.getElementById('edit-order-modal').classList.add('hidden');
+    }
+
+    function handleSaveEditedOrder(event) {
+      event.preventDefault();
+      const internalId = document.getElementById('edit-order-internal-id').value;
+      const idx = state.orders.findIndex(o => o.id === internalId);
+      if (idx === -1) return;
+
+      const updated = normalizeOrderObject({
+        ...state.orders[idx],
+        id: internalId,
+        code: document.getElementById('edit-order-code').value.trim(),
+        type: document.getElementById('edit-order-type').value,
+        status: document.getElementById('edit-order-status').value,
+        crewId: document.getElementById('edit-order-crew').value,
+        zone: document.getElementById('edit-order-zone').value.trim(),
+        client: document.getElementById('edit-order-client').value.trim(),
+        cedula: document.getElementById('edit-order-cedula').value.trim(),
+        phone: document.getElementById('edit-order-phone').value.trim(),
+        email: document.getElementById('edit-order-email').value.trim(),
+        plan: document.getElementById('edit-order-plan').value.trim(),
+        cost: document.getElementById('edit-order-cost').value.trim(),
+        paymentMethod: document.getElementById('edit-order-payment').value.trim(),
+        seller: document.getElementById('edit-order-seller').value.trim(),
+        address: document.getElementById('edit-order-address').value.trim(),
+        reference: document.getElementById('edit-order-reference').value.trim(),
+        nap: document.getElementById('edit-order-nap').value.trim(),
+        port: document.getElementById('edit-order-port').value.trim(),
+        fiberMeters: Number(document.getElementById('edit-order-fiber').value) || 0,
+        ontSerial: document.getElementById('edit-order-ont').value.trim(),
+        notes: document.getElementById('edit-order-notes').value.trim()
+      }, idx);
+
+      state.orders[idx] = updated;
+      persistState();
+      closeEditOrderModal();
+      renderTechView();
+      renderDispatchView();
+      renderSellersView();
+      showToast(`Orden ${updated.code} actualizada.`, 'success');
+
+      if (typeof apiPatch === 'function') {
+        apiPatch('/api/orders/' + encodeURIComponent(internalId), {
+          ...updated,
+          estatus: updated.status,
+          metros_fibra: updated.fiberMeters,
+          serial_ont: updated.ontSerial,
+          observaciones: updated.notes
+        });
+      }
+    }
+
+    function renderSellersView() {
+      const sellerSelect = document.getElementById('seller-filter-name');
+      if (!sellerSelect) return;
+      const prevSeller = sellerSelect.value || 'ALL';
+      const sellers = [...new Set(state.orders.map(o => (o.seller || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+      sellerSelect.innerHTML = `
+        <option value="ALL">Todas las vendedoras (${sellers.length})</option>
+        ${sellers.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join('')}
+      `;
+      if ([...sellerSelect.options].some(o => o.value === prevSeller)) {
+        sellerSelect.value = prevSeller;
+      }
+
+      const selSeller = sellerSelect.value;
+      const selStatus = document.getElementById('seller-filter-status')?.value || 'ALL';
+      const searchText = (document.getElementById('seller-search')?.value || '').trim().toLowerCase();
+
+      const filtered = state.orders.filter(o => {
+        if (selSeller !== 'ALL' && (o.seller || '').trim() !== selSeller) return false;
+        if (selStatus !== 'ALL' && o.status !== selStatus) return false;
+        if (searchText) {
+          const hay = `${o.code} ${o.client} ${o.cedula} ${o.zone} ${o.address} ${o.seller}`.toLowerCase();
+          if (!hay.includes(searchText)) return false;
+        }
+        return true;
+      });
+
+      const doneCount = filtered.filter(o => o.status === 'Completado').length;
+      const issueCount = filtered.filter(o => o.status === 'Novedad').length;
+      const activeCount = filtered.filter(o => o.status !== 'Completado' && o.status !== 'Novedad').length;
+
+      document.getElementById('sellers-summary-badges').innerHTML = `
+        <span class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200">Mostrando: ${filtered.length}</span>
+        <span class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300">En proceso: ${activeCount}</span>
+        <span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">Completadas: ${doneCount}</span>
+        <span class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300">Novedad: ${issueCount}</span>
+      `;
+
+      const listEl = document.getElementById('sellers-orders-list');
+      if (!filtered.length) {
+        listEl.innerHTML = `
+          <div class="md:col-span-2 lg:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+            No hay órdenes que coincidan con el filtro seleccionado.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(o => {
+        const crew = getCrewById(o.crewId);
+        const badgeStyle = STATUS_STYLES[o.status] || STATUS_STYLES['Pendiente'];
+        return `
+          <article class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-md space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-800 text-cyan-300 border border-slate-700">${escapeHtml(o.code)}</span>
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-200 border border-amber-500/25">📍 ${escapeHtml(o.zone)}</span>
+              </div>
+              <span class="shrink-0 text-xs font-bold px-3 py-1 rounded-full border ${badgeStyle}">${escapeHtml(o.status)}</span>
+            </div>
+
+            <div>
+              <h3 class="text-base font-bold text-white">${escapeHtml(o.client)}</h3>
+              <div class="text-xs text-emerald-300 font-semibold mt-0.5">Vendedora: ${escapeHtml(o.seller || 'Sin asignar')}</div>
+              <div class="text-xs text-slate-400 mt-0.5">Cuadrilla: <span class="text-slate-200">${escapeHtml(crew?.name || 'Por asignar')}</span></div>
+            </div>
+
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 text-xs space-y-1">
+              <div><span class="text-slate-400 font-semibold">Dirección:</span> <span class="text-slate-200">${escapeHtml(o.address || '—')}</span></div>
+              <div><span class="text-slate-400 font-semibold">Plan / Pago:</span> <span class="text-white font-semibold">${escapeHtml(o.plan || '—')}</span> ${o.paymentMethod ? `• ${escapeHtml(o.paymentMethod)}` : ''}</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-slate-800/60 rounded-lg p-2 border border-slate-800">
+                <span class="text-slate-400 block">NAP / Puerto</span>
+                <span class="text-white font-semibold">${escapeHtml(o.nap || '—')} / ${escapeHtml(o.port || '—')}</span>
+              </div>
+              <div class="bg-slate-800/60 rounded-lg p-2 border border-slate-800">
+                <span class="text-slate-400 block">Fibra / ONT</span>
+                <span class="text-white font-semibold">${Number(o.fiberMeters) || 0} m • ${escapeHtml(o.ontSerial || '—')}</span>
+              </div>
+            </div>
+
+            ${o.notes ? `<div class="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-2">Nota: ${escapeHtml(o.notes)}</div>` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+
+
+    
+    // ==================== RESUMEN DEL DÍA PARA TÉCNICOS (COMPLETADAS / NO COMPLETADAS / PDF / WHATSAPP) ====================
+    let activeTechSubtab = 'orders';
+
+    function switchTechSubtab(subtab) {
+      activeTechSubtab = subtab;
+      const ordersBtn = document.getElementById('tech-subtab-orders');
+      const summaryBtn = document.getElementById('tech-subtab-summary');
+      const ordersList = document.getElementById('tech-orders-list');
+      const summaryPanel = document.getElementById('tech-summary-panel');
+
+      if (subtab === 'summary') {
+        ordersBtn.className = 'px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition';
+        summaryBtn.className = 'px-4 py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs sm:text-sm transition shadow';
+        ordersList.classList.add('hidden');
+        summaryPanel.classList.remove('hidden');
+        renderTechSummary();
+      } else {
+        ordersBtn.className = 'px-4 py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs sm:text-sm transition shadow';
+        summaryBtn.className = 'px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition';
+        ordersList.classList.remove('hidden');
+        summaryPanel.classList.add('hidden');
+      }
+    }
+
+    function getTechSummaryData() {
+      const crew = getCrewById(state.selectedTechCrewId) || state.crews[0];
+      const dateVal = document.getElementById('tech-summary-date')?.value || '';
+      const crewOrders = state.orders.filter(o => {
+        if (o.crewId !== crew?.id) return false;
+        if (dateVal && o.date !== dateVal) return false;
+        return true;
+      });
+      const completed = crewOrders.filter(o => o.status === 'Completado');
+      const notCompleted = crewOrders.filter(o => o.status !== 'Completado');
+      return { crew, dateVal, crewOrders, completed, notCompleted };
+    }
+
+    function renderTechSummary() {
+      const container = document.getElementById('tech-summary-content');
+      if (!container) return;
+      const { crew, dateVal, completed, notCompleted } = getTechSummaryData();
+
+      const completedHtml = completed.length
+        ? completed.map(o => `
+            <div class="bg-slate-950/70 border border-emerald-500/25 rounded-xl p-3.5 text-xs sm:text-sm space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-emerald-300">${escapeHtml(o.code)} — ${escapeHtml(o.client)}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-semibold">📍 ${escapeHtml(o.zone)}</span>
+              </div>
+              <div class="text-slate-300">${escapeHtml(o.address)}</div>
+              <div class="text-slate-400 text-xs">
+                NAP: <strong class="text-white">${escapeHtml(o.nap || '—')}</strong> •
+                Puerto: <strong class="text-white">${escapeHtml(o.port || '—')}</strong> •
+                Fibra: <strong class="text-white">${Number(o.fiberMeters) || 0} m</strong> •
+                ONT: <strong class="text-white">${escapeHtml(o.ontSerial || '—')}</strong>
+              </div>
+            </div>
+          `).join('')
+        : '<div class="text-xs sm:text-sm text-slate-400 py-3">No hay instalaciones completadas en este filtro.</div>';
+
+      const notCompletedHtml = notCompleted.length
+        ? notCompleted.map(o => `
+            <div class="bg-slate-950/70 border border-amber-500/25 rounded-xl p-3.5 text-xs sm:text-sm space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-amber-300">${escapeHtml(o.code)} — ${escapeHtml(o.client)}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold">${escapeHtml(o.status)} • ${escapeHtml(o.zone)}</span>
+              </div>
+              <div class="text-slate-300">${escapeHtml(o.address)}</div>
+              ${o.notes ? `<div class="text-xs text-rose-300">Obs: ${escapeHtml(o.notes)}</div>` : '<div class="text-xs text-slate-500">Sin observación registrada</div>'}
+            </div>
+          `).join('')
+        : '<div class="text-xs sm:text-sm text-slate-400 py-3">¡Excelente! No hay órdenes pendientes ni con novedad.</div>';
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-emerald-400">✅ Completadas (${completed.length})</h3>
+              <span class="text-xs text-slate-400">${escapeHtml(crew?.name || '')} ${dateVal ? '• ' + escapeHtml(dateVal) : ''}</span>
+            </div>
+            <div class="space-y-2.5">${completedHtml}</div>
+          </div>
+
+          <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-amber-400">⏳ No Completadas (${notCompleted.length})</h3>
+              <span class="text-xs text-slate-400">Pendientes / En Ruta / Novedad</span>
+            </div>
+            <div class="space-y-2.5">${notCompletedHtml}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildTechSummaryText() {
+      const { crew, dateVal, completed, notCompleted } = getTechSummaryData();
+      const fechaLabel = dateVal || new Date().toISOString().slice(0, 10);
+      const lines = [
+        `*RESUMEN DE JORNADA — WELLCOMM OPS*`,
+        `*Cuadrilla:* ${crew?.name || 'Sin asignar'}`,
+        `*Fecha:* ${fechaLabel}`,
+        ``,
+        `✅ *COMPLETADAS (${completed.length}):*`
+      ];
+
+      if (completed.length === 0) {
+        lines.push(`- Ninguna`);
+      } else {
+        completed.forEach((o, i) => {
+          lines.push(`${i + 1}. *${o.code}* - ${o.client} (${o.zone})`);
+          lines.push(`   NAP: ${o.nap || 'N/A'} | Pto: ${o.port || 'N/A'} | Fibra: ${Number(o.fiberMeters) || 0}m | ONT: ${o.ontSerial || 'N/A'}`);
+        });
+      }
+
+      lines.push(``);
+      lines.push(`⏳ *NO COMPLETADAS (${notCompleted.length}):*`);
+      if (notCompleted.length === 0) {
+        lines.push(`- Ninguna`);
+      } else {
+        notCompleted.forEach((o, i) => {
+          lines.push(`${i + 1}. *${o.code}* - ${o.client} (${o.zone}) [${o.status}]`);
+          if (o.notes) lines.push(`   Obs: ${o.notes}`);
+        });
+      }
+
+      return lines.join('\n');
+    }
+
+    async function copyTechSummaryMessage() {
+      const text = buildTechSummaryText();
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Resumen copiado al portapapeles.', 'success');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('Resumen copiado al portapapeles.', 'success');
+      }
+    }
+
+    function sendTechSummaryWhatsapp() {
+      const text = buildTechSummaryText();
+      const url = 'https://wa.me/?text=' + encodeURIComponent(text);
+      window.open(url, '_blank', 'noopener');
+    }
+
+    function downloadTechSummaryPDF() {
+      const { crew, dateVal, completed, notCompleted } = getTechSummaryData();
+      const fechaLabel = dateVal || new Date().toISOString().slice(0, 10);
+      const win = window.open('', '_blank', 'width=900,height=700');
+      if (!win) {
+        showToast('Permite las ventanas emergentes para generar el PDF.', 'error');
+        return;
+      }
+
+      const compRows = completed.length
+        ? completed.map(o => `
+            <tr>
+              <td>${escapeHtml(o.code)}</td>
+              <td>${escapeHtml(o.client)}</td>
+              <td>${escapeHtml(o.zone)}</td>
+              <td>${escapeHtml(o.nap || '—')}</td>
+              <td>${escapeHtml(o.port || '—')}</td>
+              <td>${Number(o.fiberMeters) || 0} m</td>
+              <td>${escapeHtml(o.ontSerial || '—')}</td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="7">Sin instalaciones completadas</td></tr>';
+
+      const pendRows = notCompleted.length
+        ? notCompleted.map(o => `
+            <tr>
+              <td>${escapeHtml(o.code)}</td>
+              <td>${escapeHtml(o.client)}</td>
+              <td>${escapeHtml(o.zone)}</td>
+              <td>${escapeHtml(o.status)}</td>
+              <td>${escapeHtml(o.notes || '—')}</td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="5">Sin órdenes pendientes o con novedad</td></tr>';
+
+      win.document.write(`
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+          <meta charset="UTF-8" />
+          <title>Resumen_${escapeHtml(crew?.name || 'Cuadrilla')}_${escapeHtml(fechaLabel)}</title>
+          <style>
+            body { font-family: Arial, sans-serif; color: #111827; padding: 24px; }
+            h1 { font-size: 18px; margin: 0 0 4px; color: #0f172a; }
+            .meta { font-size: 12px; color: #475569; margin-bottom: 18px; }
+            h2 { font-size: 14px; margin: 18px 0 8px; padding: 6px 10px; border-radius: 6px; }
+            h2.ok { background: #dcfce7; color: #166534; }
+            h2.pend { background: #fef3c7; color: #92400e; }
+            table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px; }
+            th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+            th { background: #f1f5f9; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <h1>WELLCOMM OPS — Resumen de Jornada Técnico</h1>
+          <div class="meta"><strong>Cuadrilla:</strong> ${escapeHtml(crew?.name || '')} &nbsp;|&nbsp; <strong>Fecha:</strong> ${escapeHtml(fechaLabel)}</div>
+
+          <h2 class="ok">Instalaciones Completadas (${completed.length})</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Orden</th><th>Cliente</th><th>Zona</th><th>NAP</th><th>Puerto</th><th>Fibra</th><th>Serial ONT</th>
+              </tr>
+            </thead>
+            <tbody>${compRows}</tbody>
+          </table>
+
+          <h2 class="pend">Órdenes No Completadas (${notCompleted.length})</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Orden</th><th>Cliente</th><th>Zona</th><th>Estado</th><th>Observaciones</th>
+              </tr>
+            </thead>
+            <tbody>${pendRows}</tbody>
+          </table>
+          <script>window.onload = function() { window.print(); };<\/script>
+        </body>
+        </html>
+      `);
+      win.document.close();
+    }
+
+    // ==================== SINCRONIZACIÓN AUTOMÁTICA CON SQLITE (/api/state) ====================
+    async function syncFromServer() {
+      try {
+        const res = await fetch('/api/state', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.crews) && data.crews.length) {
+          state.crews = data.crews;
+        }
+        if (Array.isArray(data.orders)) {
+          state.orders = data.orders.map((o, idx) => normalizeOrderObject(o, idx));
+        }
+        localStorage.setItem(STORAGE_KEYS.CREWS, JSON.stringify(state.crews));
+        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(state.orders));
+        populateLoginRoles();
+        if (state.currentView === 'tech') renderTechView();
+        else if (state.currentView === 'dispatch') renderDispatchView();
+        else if (state.currentView === 'sellers') renderSellersView();
+      } catch (e) {
+        console.warn('Modo offline / localStorage:', e);
+      }
+    }
+
+    async function apiPost(url, payload) {
+      try {
+        await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+    }
+
+    async function apiPatch(url, payload) {
+      try {
+        await fetch(url, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+    }
+
+    // ==================== SEGURIDAD Y CONTROL DE SESIÓN POR GRUPO ====================
+    const DEFAULT_PINS = {
+      c1: '1111',
+      c2: '2222',
+      c3: '3333',
+      sellers: '4444',
+      dispatch: '9999'
+    };
+
+    function getPins() {
+      let base = { ...DEFAULT_PINS };
+      state.crews.forEach((c, idx) => {
+        if (c.pin) base[c.id] = String(c.pin);
+        else if (!base[c.id]) base[c.id] = String(idx + 1).repeat(4);
+      });
+      try {
+        const saved = localStorage.getItem('fibrafield_pins_v1');
+        return saved ? { ...base, ...JSON.parse(saved) } : base;
+      } catch {
+        return base;
+      }
+    }
+
+    function populateLoginRoles() {
+      const sel = document.getElementById('login-role');
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = `
+        ${state.crews.map(c => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.name)}</option>`).join('')}
+        <option value="dispatch">Despacho / Coordinación (Acceso Total)</option>
+        <option value="sellers">Vendedoras / Promotoras (Solo Lectura)</option>
+      `;
+      if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+    }
+
+    function getSessionRole() {
+      return sessionStorage.getItem('fibrafield_session_role') || '';
+    }
+
+    function handleLogin(event) {
+      event.preventDefault();
+      const role = document.getElementById('login-role').value;
+      const pin = (document.getElementById('login-pin').value || '').trim();
+      const pins = getPins();
+      const errEl = document.getElementById('login-error');
+
+      if (pin !== String(pins[role] || '')) {
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      document.getElementById('login-pin').value = '';
+      sessionStorage.setItem('fibrafield_session_role', role);
+      applySessionPermissions();
+      syncFromServer();
+    }
+
+    function logoutSession() {
+      sessionStorage.removeItem('fibrafield_session_role');
+      document.getElementById('auth-gate').classList.remove('hidden');
+    }
+
+    function applySessionPermissions() {
+      const role = getSessionRole();
+      const gate = document.getElementById('auth-gate');
+      if (!role) {
+        gate.classList.remove('hidden');
+        return;
+      }
+      gate.classList.add('hidden');
+
+      const tabTech = document.getElementById('tab-tech');
+      const tabDispatch = document.getElementById('tab-dispatch');
+      const tabSellers = document.getElementById('tab-sellers');
+      const badge = document.getElementById('active-user-badge');
+      const crewSelectorBox = document.getElementById('tech-crew-buttons')?.parentElement;
+
+      if (role === 'dispatch') {
+        badge.textContent = '🖥️ Despacho (Admin)';
+        tabTech.classList.remove('hidden');
+        tabDispatch.classList.remove('hidden');
+        tabSellers.classList.remove('hidden');
+        if (crewSelectorBox) crewSelectorBox.classList.remove('hidden');
+        renderPinsInputs();
+        switchView('dispatch');
+      } else if (role === 'sellers') {
+        badge.textContent = '💼 Vendedoras (Solo lectura)';
+        tabTech.classList.add('hidden');
+        tabDispatch.classList.add('hidden');
+        tabSellers.classList.remove('hidden');
+        switchView('sellers');
+      } else {
+        // Técnico de una cuadrilla específica (c1, c2 o c3): bloqueado solo a SU cuadrilla
+        const crew = getCrewById(role);
+        state.selectedTechCrewId = role;
+        persistState();
+        badge.textContent = '👷 ' + (crew?.name || role);
+        tabTech.classList.remove('hidden');
+        tabDispatch.classList.add('hidden');
+        tabSellers.classList.add('hidden');
+        if (crewSelectorBox) crewSelectorBox.classList.add('hidden');
+        switchView('tech');
+      }
+    }
+
+    function renderPinsInputs() {
+      const pins = getPins();
+      const container = document.getElementById('dynamic-pins-list');
+      if (!container) return;
+      const crewInputs = state.crews.map(c => `
+        <div>
+          <label class="text-slate-400 block mb-0.5 truncate" title="${escapeAttr(c.name)}">${escapeHtml(c.name)}</label>
+          <input id="pin-${escapeAttr(c.id)}" type="text" value="${escapeAttr(pins[c.id] || '')}" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+        </div>
+      `).join('');
+
+      container.innerHTML = `
+        ${crewInputs}
+        <div>
+          <label class="text-slate-400 block mb-0.5">Vendedoras</label>
+          <input id="pin-sellers" type="text" value="${escapeAttr(pins.sellers || '4444')}" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-0.5">Despacho (Admin)</label>
+          <input id="pin-dispatch" type="text" value="${escapeAttr(pins.dispatch || '9999')}" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+        </div>
+      `;
+    }
+
+    function savePinsConfig() {
+      if (getSessionRole() !== 'dispatch') return;
+      const updated = {};
+      state.crews.forEach(c => {
+        const val = (document.getElementById('pin-' + c.id)?.value || '').trim();
+        if (val) {
+          updated[c.id] = val;
+          c.pin = val;
+        }
+      });
+      ['sellers', 'dispatch'].forEach(k => {
+        const val = (document.getElementById('pin-' + k)?.value || '').trim();
+        if (val) updated[k] = val;
+      });
+      localStorage.setItem('fibrafield_pins_v1', JSON.stringify(updated));
+      persistState();
+      apiPost('/api/zones', { crews: state.crews });
+      showToast('Claves de acceso actualizadas.', 'success');
+    }
+
+    // Guardia de seguridad antes de modificar cualquier orden
+    function canModifyOrder(order) {
+      const role = getSessionRole();
+      if (!role || role === 'sellers') return false;
+      if (role === 'dispatch') return true;
+      return order && order.crewId === role;
+    }
+
+  </script>
+</body>
+</html>
