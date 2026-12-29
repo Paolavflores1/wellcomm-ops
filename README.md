@@ -1,10 +1,20 @@
-# WELLCOMM OPS — Python (Flask) + SQLite
+# WELLCOMM OPS v8
 
-## Cómo iniciar en Windows
-1. Extrae el ZIP en una carpeta (por ejemplo `C:\wellcomm_ops`).
-2. Haz doble clic en **`iniciar.bat`** o abre PowerShell/CMD dentro de esa carpeta y ejecuta:
-   ```powershell
-   pip install -r requirements.txt
-   python app.py
-   ```
-3. Abre en el navegador: `http://127.0.0.1:5000`
+Aplicación Flask + SQLite para gestión de cuadrillas, despacho, vendedoras y reportes de campo con soporte GPS y zona libre.
+
+## Ejecución local
+
+```bash
+pip install -r requirements.txt
+python app.py
+```
+
+## Producción (Gunicorn)
+
+```bash
+gunicorn -w 2 -b 0.0.0.0:5000 app:app
+```
+
+## Base de datos
+
+Se crea automáticamente al iniciar en `fibrafield.db` (o en la ruta indicada por `DB_PATH`).
