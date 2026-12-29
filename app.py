@@ -353,17 +353,28 @@ def update_zones():
     conn = get_db()
     cur = conn.cursor()
     if isinstance(data, dict) and isinstance(data.get("crews"), list):
+        incoming_ids = []
         for c in data["crews"]:
+            cid = str(c.get("id") or "").strip()
+            if not cid:
+                continue
+            incoming_ids.append(cid)
+            name = str(c.get("name") or cid).strip()
             zones = c.get("zones") or []
             if isinstance(zones, str):
                 zones = [z.strip().upper() for z in zones.split(",") if z.strip()]
             else:
                 zones = [str(z).strip().upper() for z in zones if str(z).strip()]
             pin = str(c.get("pin") or "").strip()
+            existing = cur.execute("SELECT pin FROM crews WHERE id = ?", (cid,)).fetchone()
+            final_pin = pin if pin else (existing["pin"] if existing else "")
             cur.execute(
-                "INSERT INTO crews (id, name, zones_json, pin) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, zones_json=excluded.zones_json, pin=CASE WHEN excluded.pin != '' THEN excluded.pin ELSE crews.pin END",
-                (c["id"], c["name"], json.dumps(zones, ensure_ascii=False), pin),
+                "INSERT INTO crews (id, name, zones_json, pin) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, zones_json=excluded.zones_json, pin=excluded.pin",
+                (cid, name, json.dumps(zones, ensure_ascii=False), final_pin),
             )
+        if data.get("replace") and incoming_ids:
+            placeholders = ",".join("?" * len(incoming_ids))
+            cur.execute(f"DELETE FROM crews WHERE id NOT IN ({placeholders})", incoming_ids)
     conn.commit()
     conn.close()
     return jsonify({"ok": True})

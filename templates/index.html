@@ -584,16 +584,36 @@
       };
     }
 
+    const DAILY_ZONES_KEY = 'wellcomm_daily_zones_v8';
+
+    function getSavedDailyZones() {
+      try {
+        const raw = localStorage.getItem(DAILY_ZONES_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return Array.isArray(parsed) ? parsed : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function applySavedDailyZonesToCrews(crews) {
+      const saved = getSavedDailyZones();
+      if (!saved) return crews;
+      const map = new Map(saved.map(item => [String(item.id), Array.isArray(item.zones) ? item.zones.map(z => String(z).trim().toUpperCase()).filter(Boolean) : []]));
+      return crews.map(c => map.has(String(c.id)) ? { ...c, zones: map.get(String(c.id)) } : c);
+    }
+
     function loadState() {
       try {
         const c = localStorage.getItem(STORAGE_KEYS.CREWS);
         const o = localStorage.getItem(STORAGE_KEYS.ORDERS);
         const sc = localStorage.getItem(STORAGE_KEYS.SELECTED_CREW);
-        state.crews = c ? JSON.parse(c) : structuredClone(DEFAULT_CREWS);
+        const baseCrews = c ? JSON.parse(c) : structuredClone(DEFAULT_CREWS);
+        state.crews = applySavedDailyZonesToCrews(baseCrews);
         state.orders = o ? JSON.parse(o).map((x, i) => normalizeOrderObject(x, i)) : [];
         state.selectedTechCrewId = sc || state.crews[0]?.id || 'c1';
       } catch {
-        state.crews = structuredClone(DEFAULT_CREWS);
+        state.crews = applySavedDailyZonesToCrews(structuredClone(DEFAULT_CREWS));
         state.orders = [];
       }
     }
@@ -916,7 +936,32 @@
     }
 
     function deleteOrder(id) { state.orders = state.orders.filter(o => o.id !== id); persistState(); fetch('/api/orders/' + encodeURIComponent(id), { method: 'DELETE' }).catch(() => {}); renderDispatchView(); }
-    function saveZonesConfig() { state.crews = state.crews.map(c => ({ ...c, zones: document.getElementById('zones-input-' + c.id).value.split(',').map(z => z.trim().toUpperCase()).filter(Boolean) })); localStorage.setItem('wellcomm_daily_zones_v8', JSON.stringify(state.crews.map(c => ({ id: c.id, zones: c.zones })))); persistState(); renderDispatchView(); showToast('Zonas del día guardadas (solo local)', 'success'); }
+    async function saveZonesConfig() {
+      state.crews = state.crews.map(c => ({
+        ...c,
+        zones: (document.getElementById('zones-input-' + c.id)?.value || '')
+          .split(',')
+          .map(z => z.trim().toUpperCase())
+          .filter(Boolean)
+      }));
+      localStorage.setItem(DAILY_ZONES_KEY, JSON.stringify(state.crews.map(c => ({ id: c.id, zones: c.zones }))));
+      persistState();
+      try {
+        const res = await fetch('/api/zones', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ crews: state.crews, replace: true })
+        });
+        if (!res.ok) throw new Error('api_error');
+        renderDispatchView();
+        renderTechView();
+        showToast('Zonas guardadas en servidor y dispositivo', 'success');
+      } catch {
+        renderDispatchView();
+        renderTechView();
+        showToast('Zonas guardadas localmente (sin conexión al servidor)', 'info');
+      }
+    }
     async function addNewCrewGroup() { const name = document.getElementById('new-crew-name').value.trim(); if (!name) return; const zones = document.getElementById('new-crew-zones').value.split(',').map(z => z.trim().toUpperCase()).filter(Boolean); const pin = document.getElementById('new-crew-pin').value.trim() || '4444'; const crew = { id: 'c' + (state.crews.length + 1), name, zones, pin }; state.crews.push(crew); persistState(); apiPost('/api/crews', crew); populateLoginRoles(); renderDispatchView(); }
     async function deleteCrewGroup(id) { state.crews = state.crews.filter(c => c.id !== id); persistState(); fetch('/api/crews/' + encodeURIComponent(id), { method: 'DELETE' }).catch(() => {}); populateLoginRoles(); renderDispatchView(); }
     function renderPinsInputs() { const pins = getPins(); document.getElementById('dynamic-pins-list').innerHTML = state.crews.map(c => `<div><label class="text-slate-400 block">${escapeHtml(c.name)}</label><input id="pin-${c.id}" value="${escapeAttr(pins[c.id] || '')}" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-white font-mono" /></div>`).join(''); }
@@ -934,7 +979,28 @@
     function copyTechSummaryMessage() { navigator.clipboard?.writeText(document.getElementById('tech-summary-content').innerText); showToast('Copiado', 'success'); }
     function sendTechSummaryWhatsapp() { window.open('https://wa.me/?text=' + encodeURIComponent(document.getElementById('tech-summary-content').innerText), '_blank'); }
     function downloadTechSummaryPDF() { window.print(); }
-    async function syncFromServer() { try { const r = await fetch('/api/state', { cache: 'no-store' }); if (!r.ok) return; const d = await r.json(); if (d.crews?.length) state.crews = d.crews; if (Array.isArray(d.orders)) state.orders = d.orders.map((o,i) => normalizeOrderObject(o,i)); persistState(); populateLoginRoles(); if (state.currentView === 'tech') renderTechView(); else if (state.currentView === 'dispatch') renderDispatchView(); else renderSellersView(); } catch {} }
+    async function syncFromServer() {
+      try {
+        const r = await fetch('/api/state', { cache: 'no-store' });
+        if (!r.ok) return;
+        const d = await r.json();
+        if (d.crews?.length) {
+          const savedZones = getSavedDailyZones();
+          if (savedZones) {
+            state.crews = applySavedDailyZonesToCrews(d.crews);
+          } else {
+            state.crews = d.crews;
+            localStorage.setItem(DAILY_ZONES_KEY, JSON.stringify(d.crews.map(c => ({ id: c.id, zones: c.zones || [] }))));
+          }
+        }
+        if (Array.isArray(d.orders)) state.orders = d.orders.map((o, i) => normalizeOrderObject(o, i));
+        persistState();
+        populateLoginRoles();
+        if (state.currentView === 'tech') renderTechView();
+        else if (state.currentView === 'dispatch') renderDispatchView();
+        else renderSellersView();
+      } catch {}
+    }
     async function apiPost(url, payload) { try { await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); } catch {} }
     async function apiPatch(url, payload) { try { await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); } catch {} }
     function formatDateStamp() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
