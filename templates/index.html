@@ -1021,7 +1021,103 @@
     function resetDemoData() { state.orders = []; persistState(); apiPost('/api/load-today', {}); renderDispatchView(); renderTechView(); renderSellersView(); showToast('Base reiniciada vacía (v8)', 'info'); }
     function openWhatsappModal() { document.getElementById('whatsapp-modal').classList.remove('hidden'); }
     function closeWhatsappModal() { document.getElementById('whatsapp-modal').classList.add('hidden'); }
-    function parseAndAddWhatsappOrders() { const raw = document.getElementById('whatsapp-raw-text').value.trim(); if (!raw) return; const o = normalizeOrderObject({ id: 'WA-' + Date.now(), code: 'WA-' + (state.orders.length + 1), notes: raw }); state.orders.push(o); persistState(); apiPost('/api/orders', o); closeWhatsappModal(); renderDispatchView(); }
+    function parseAndAddWhatsappOrders() {
+      const raw = document.getElementById('whatsapp-raw-text').value.trim();
+      if (!raw) return;
+
+      const blocks = raw
+        .split(/\n\s*\n+/)
+        .map(b => b.trim())
+        .filter(Boolean);
+
+      const keyMap = {
+        orden: 'code',
+        codigo: 'code',
+        ticket: 'code',
+        tipo: 'type',
+        zona: 'zone',
+        cuadrilla: 'crewId',
+        cliente: 'client',
+        nombre: 'client',
+        apellido: 'lastName',
+        cedula: 'cedula',
+        telefono: 'phone',
+        correo: 'email',
+        email: 'email',
+        direccion: 'address',
+        gps: 'gps',
+        referencia: 'reference',
+        plan: 'plan',
+        costo: 'cost',
+        pago: 'paymentMethod',
+        metodo_pago: 'paymentMethod',
+        vendedora: 'seller',
+        vendedor: 'seller',
+        notas: 'notes',
+        observaciones: 'notes',
+        estado: 'status',
+        estatus: 'status'
+      };
+
+      const normKey = (k) => String(k || '')
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '');
+
+      const parsedOrders = [];
+
+      blocks.forEach((block, i) => {
+        const lines = block.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const obj = {
+          id: `WA-${Date.now()}-${i + 1}`,
+          code: `WA-${state.orders.length + i + 1}`,
+          notes: ''
+        };
+        let matchedKey = false;
+
+        lines.forEach(line => {
+          const m = line.match(/^([^:]{1,30}):\s*(.*)$/);
+          if (!m) {
+            obj.notes = obj.notes ? `${obj.notes}; ${line}` : line;
+            return;
+          }
+          const k = normKey(m[1]);
+          const val = m[2].trim();
+          const field = keyMap[k];
+          if (field) {
+            matchedKey = true;
+            if (field === 'notes' && obj.notes) {
+              obj.notes = val ? `${obj.notes}; ${val}` : obj.notes;
+            } else {
+              obj[field] = val;
+            }
+          } else {
+            obj.notes = obj.notes ? `${obj.notes}; ${line}` : line;
+          }
+        });
+
+        if (!matchedKey) {
+          obj.notes = block;
+        }
+        parsedOrders.push(normalizeOrderObject(obj, state.orders.length + i));
+      });
+
+      if (!parsedOrders.length) return;
+
+      const byId = new Map(state.orders.map(o => [o.id, o]));
+      parsedOrders.forEach(o => byId.set(o.id, o));
+      state.orders = Array.from(byId.values());
+
+      persistState();
+      apiPost('/api/orders', parsedOrders);
+      document.getElementById('whatsapp-raw-text').value = '';
+      closeWhatsappModal();
+      renderDispatchView();
+      renderTechView();
+      renderSellersView();
+      showToast(`Se cargaron ${parsedOrders.length} orden(es) desde WhatsApp`, 'success');
+    }
     function exportJSON() { const b = new Blob([JSON.stringify({ crews: state.crews, orders: state.orders }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'wellcomm-v8.json'; a.click(); }
     function exportCSV() { const h = ['Orden','Fecha','Zona','Cliente','Telefono','Direccion','GPS','Estatus']; const r = state.orders.map(o => [o.code,o.date,o.zone,o.client,o.phone,o.address,o.gps,o.status].map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')); const b = new Blob(['\uFEFF' + [h.join(','),...r].join('\n')], { type: 'text/csv;charset=utf-8;' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'wellcomm-v8.csv'; a.click(); }
     function importJSON(e) { const f = e.target.files?.[0]; if (!f) return; const rd = new FileReader(); rd.onload = ev => { let d; try { d = JSON.parse(ev.target.result); } catch { showToast('Archivo JSON inválido', 'error'); return; } const arr = Array.isArray(d) ? d : (d.orders || []); state.orders = arr.map((x,i) => normalizeOrderObject(x,i)); persistState(); apiPost('/api/orders', state.orders); renderDispatchView(); }; rd.readAsText(f); }
