@@ -1127,21 +1127,28 @@
     function copyTechSummaryMessage() { navigator.clipboard?.writeText(document.getElementById('tech-summary-content').innerText); showToast('Copiado', 'success'); }
     function sendTechSummaryWhatsapp() { window.open('https://wa.me/?text=' + encodeURIComponent(document.getElementById('tech-summary-content').innerText), '_blank'); }
     function downloadTechSummaryPDF() { window.print(); }
+    let serverSyncedOnce = false;
+    let pollTimer = null;
+
     async function syncFromServer() {
       try {
         const r = await fetch('/api/state', { cache: 'no-store' });
         if (!r.ok) return;
         const d = await r.json();
         if (d.crews?.length) {
-          const savedZones = getSavedDailyZones();
-          if (savedZones) {
-            state.crews = applySavedDailyZonesToCrews(d.crews);
+          state.crews = d.crews;
+          localStorage.setItem(DAILY_ZONES_KEY, JSON.stringify(d.crews.map(c => ({ id: c.id, zones: c.zones || [] }))));
+        }
+        if (Array.isArray(d.orders)) {
+          const serverOrders = d.orders.map((o, i) => normalizeOrderObject(o, i));
+          // Si el servidor está vacío pero había órdenes locales antes de la primera sync, migrarlas una sola vez
+          if (!serverSyncedOnce && serverOrders.length === 0 && state.orders.length > 0) {
+            apiPost('/api/orders', state.orders);
           } else {
-            state.crews = d.crews;
-            localStorage.setItem(DAILY_ZONES_KEY, JSON.stringify(d.crews.map(c => ({ id: c.id, zones: c.zones || [] }))));
+            state.orders = serverOrders;
           }
         }
-        if (Array.isArray(d.orders)) state.orders = d.orders.map((o, i) => normalizeOrderObject(o, i));
+        serverSyncedOnce = true;
         persistState();
         populateLoginRoles();
         if (state.currentView === 'tech') renderTechView();
@@ -1149,12 +1156,21 @@
         else renderSellersView();
       } catch {}
     }
+
+    function startRealtimePolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible' && getSessionRole()) {
+          syncFromServer();
+        }
+      }, 15000);
+    }
     async function apiPost(url, payload) { try { await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); } catch {} }
     async function apiPatch(url, payload) { try { await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); } catch {} }
     function formatDateStamp() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
     function escapeHtml(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function escapeAttr(s) { return escapeHtml(s).replace(/'/g,'&#39;'); }
-    window.addEventListener('DOMContentLoaded', () => { loadState(); populateLoginRoles(); applySessionPermissions(); syncFromServer(); });
+    window.addEventListener('DOMContentLoaded', () => { loadState(); populateLoginRoles(); applySessionPermissions(); syncFromServer(); startRealtimePolling(); });
   </script>
 </body>
 </html>
