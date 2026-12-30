@@ -348,13 +348,15 @@
       return String(phone || '').replace(/[^\d+]/g, '');
     }
 
-    function buildClientWhatsappUrl(phone, clientName = '', code = '') {
+    function buildClientWhatsappUrl(phone, clientName = '', code = '', crewName = '') {
       let digits = String(phone || '').replace(/\D/g, '');
       if (!digits) return '';
       if (digits.startsWith('00')) digits = digits.slice(2);
       if (digits.length === 10 && digits.startsWith('4')) digits = '58' + digits;
       if (digits.length === 11 && digits.startsWith('04')) digits = '58' + digits.slice(1);
-      const msg = encodeURIComponent(`Hola ${clientName || ''}, le escribimos de WELLCOMM OPS respecto a su orden ${code || ''}.`.trim());
+      const cleanCrew = String(crewName || '').replace(/^\d+\.\s*/, '').trim();
+      const sender = cleanCrew ? `los técnicos ${cleanCrew}` : 'el equipo técnico';
+      const msg = encodeURIComponent(`Hola ${clientName || ''}, le escribimos de parte de ${sender} respecto a su orden ${code || ''}.`.trim());
       return `https://wa.me/${digits}?text=${msg}`;
     }
 
@@ -514,7 +516,7 @@
             <div><strong class="text-slate-400">Dirección:</strong> ${escapeHtml(o.address || '—')}</div>
             ${o.gps ? `<div class="break-anywhere"><strong class="text-emerald-400">GPS:</strong> ${buildGpsLinkHtml(o.gps)}</div>` : ''}
             ${o.reference ? `<div><strong class="text-cyan-400">Ref:</strong> ${escapeHtml(o.reference)}</div>` : ''}
-            ${o.phone ? `<div class="flex flex-wrap items-center gap-2 break-anywhere"><strong class="text-slate-400">Tel:</strong> <a href="tel:${escapeAttr(sanitizePhoneForTel(o.phone))}" class="text-cyan-300 underline decoration-cyan-500/40">${escapeHtml(o.phone)}</a><a href="${escapeAttr(buildClientWhatsappUrl(o.phone, `${o.client || ''} ${o.lastName || ''}`.trim(), o.code))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold">💬 WhatsApp Cliente</a></div>` : ''}
+            ${o.phone ? `<div class="flex flex-wrap items-center gap-2 break-anywhere"><strong class="text-slate-400">Tel:</strong> <a href="tel:${escapeAttr(sanitizePhoneForTel(o.phone))}" class="text-cyan-300 underline decoration-cyan-500/40">${escapeHtml(o.phone)}</a><a href="${escapeAttr(buildClientWhatsappUrl(o.phone, `${o.client || ''} ${o.lastName || ''}`.trim(), o.code, getCrewById(o.crewId)?.name || ''))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold">💬 WhatsApp Cliente</a></div>` : ''}
             ${o.plan ? `<div><strong class="text-slate-400">Plan:</strong> ${escapeHtml(o.plan)}</div>` : ''}
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${STATUS_LIST.map(st => `<button type="button" onclick="updateOrderStatus('${o.id}','${st}')" class="py-2 rounded-xl text-xs font-bold border transition ${o.status === st ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-800 text-slate-200 border-slate-700 hover:border-slate-500'}">${st}</button>`).join('')}</div>
@@ -809,7 +811,44 @@
       const fType = document.getElementById('filter-type').value;
       const fStatus = document.getElementById('filter-status').value;
       const rows = state.orders.filter(o => (!fDate || o.date === fDate) && (fCrew === 'ALL' || o.crewId === fCrew) && (fZone === 'ALL' || o.zone === fZone) && (fType === 'ALL' || o.type === fType) && (fStatus === 'ALL' || o.status === fStatus));
-      document.getElementById('dispatch-orders-tbody').innerHTML = rows.length ? rows.map(o => `<tr><td class="py-3 px-3 font-bold text-cyan-300">${escapeHtml(o.code)}</td><td class="py-3 px-3">${escapeHtml(getCrewById(o.crewId)?.name || '')} • <span class="text-amber-300">${escapeHtml(o.zone)}</span></td><td class="py-3 px-3">${escapeHtml(o.client)}<div class="text-xs text-slate-400">${escapeHtml(o.phone)}</div></td><td class="py-3 px-3 text-xs">${escapeHtml(o.address)}${o.gps ? `<div class="text-emerald-400">GPS: ${escapeHtml(o.gps)}</div>` : ''}</td><td class="py-3 px-3 text-xs">${escapeHtml(o.plan)} • ${escapeHtml(o.seller)}</td><td class="py-3 px-3"><select onchange="updateOrderStatus('${o.id}',this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs">${STATUS_LIST.map(s => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td class="py-3 px-3 text-xs">${escapeHtml(o.nap || '—')}/${escapeHtml(o.port || '—')} • ${o.fiberMeters}m</td><td class="py-3 px-3 text-right"><button onclick="openEditOrderModal('${o.id}')" class="text-cyan-300 text-xs mr-2">Editar</button><button onclick="deleteOrder('${o.id}')" class="text-rose-300 text-xs">Borrar</button></td></tr>`).join('') : '<tr><td colspan="8" class="py-6 text-center text-slate-400">Sin órdenes.</td></tr>';
+      const mobileEl = document.getElementById('dispatch-orders-mobile');
+      if (mobileEl) {
+        mobileEl.innerHTML = rows.length ? rows.map(o => {
+          const crewName = getCrewById(o.crewId)?.name || '';
+          const fullName = `${o.client || ''} ${o.lastName || ''}`.trim();
+          const waUrl = buildClientWhatsappUrl(o.phone, fullName, o.code, crewName);
+          return `
+            <article class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-bold text-cyan-300">${escapeHtml(o.code)}</span>
+                    <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-200 font-semibold">${escapeHtml(o.zone)}</span>
+                    <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">${escapeHtml(o.type)}</span>
+                  </div>
+                  <div class="font-bold text-white text-sm mt-1">${escapeHtml(fullName || 'Cliente')}</div>
+                </div>
+                <select onchange="updateOrderStatus('${o.id}',this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white shrink-0">${STATUS_LIST.map(s => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+              </div>
+              <div class="text-slate-300 space-y-1">
+                <div><strong class="text-slate-400">Cuadrilla:</strong> ${escapeHtml(crewName)}</div>
+                ${o.cedula ? `<div><strong class="text-slate-400">Cédula:</strong> ${escapeHtml(o.cedula)}</div>` : ''}
+                ${o.phone ? `<div class="flex flex-wrap items-center gap-2"><strong class="text-slate-400">Tel:</strong> <a href="tel:${escapeAttr(sanitizePhoneForTel(o.phone))}" class="text-cyan-300 underline">${escapeHtml(o.phone)}</a>${waUrl ? `<a href="${escapeAttr(waUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">💬 WhatsApp</a>` : ''}</div>` : ''}
+                <div><strong class="text-slate-400">Dirección:</strong> ${escapeHtml(o.address || '—')}</div>
+                ${o.gps ? `<div class="break-anywhere"><strong class="text-emerald-400">GPS:</strong> ${buildGpsLinkHtml(o.gps)}</div>` : ''}
+                ${o.reference ? `<div><strong class="text-cyan-400">Ref:</strong> ${escapeHtml(o.reference)}</div>` : ''}
+                <div><strong class="text-slate-400">Plan / Vendedora:</strong> ${escapeHtml(o.plan || '—')} • ${escapeHtml(o.seller || '—')}</div>
+                <div><strong class="text-slate-400">NAP / Puerto / Fibra:</strong> ${escapeHtml(o.nap || '—')}/${escapeHtml(o.port || '—')} • ${o.fiberMeters}m</div>
+              </div>
+              <div class="flex gap-2 pt-2 border-t border-slate-800">
+                <button type="button" onclick="openEditOrderModal('${o.id}')" class="flex-1 py-2 rounded-lg bg-slate-800 border border-slate-700 text-cyan-300 font-bold">Editar</button>
+                <button type="button" onclick="deleteOrder('${o.id}')" class="flex-1 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold">Borrar</button>
+              </div>
+            </article>
+          `;
+        }).join('') : '<div class="bg-slate-950/60 border border-slate-800 rounded-xl p-6 text-center text-slate-400 text-xs">Sin órdenes.</div>';
+      }
+      document.getElementById('dispatch-orders-tbody').innerHTML = rows.length ? rows.map(o => `<tr><td class="py-3 px-3 font-bold text-cyan-300">${escapeHtml(o.code)}</td><td class="py-3 px-3">${escapeHtml(getCrewById(o.crewId)?.name || '')} • <span class="text-amber-300">${escapeHtml(o.zone)}</span></td><td class="py-3 px-3">${escapeHtml(o.client)} ${escapeHtml(o.lastName || '')}<div class="text-xs text-slate-400">${escapeHtml(o.phone)}</div></td><td class="py-3 px-3 text-xs">${escapeHtml(o.address)}${o.gps ? `<div class="text-emerald-400">GPS: ${escapeHtml(o.gps)}</div>` : ''}</td><td class="py-3 px-3 text-xs">${escapeHtml(o.plan)} • ${escapeHtml(o.seller)}</td><td class="py-3 px-3"><select onchange="updateOrderStatus('${o.id}',this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs">${STATUS_LIST.map(s => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td class="py-3 px-3 text-xs">${escapeHtml(o.nap || '—')}/${escapeHtml(o.port || '—')} • ${o.fiberMeters}m</td><td class="py-3 px-3 text-right"><button onclick="openEditOrderModal('${o.id}')" class="text-cyan-300 text-xs mr-2">Editar</button><button onclick="deleteOrder('${o.id}')" class="text-rose-300 text-xs">Borrar</button></td></tr>`).join('') : '<tr><td colspan="8" class="py-6 text-center text-slate-400">Sin órdenes.</td></tr>';
     }
 
     function handleCreateOrder(e) {
