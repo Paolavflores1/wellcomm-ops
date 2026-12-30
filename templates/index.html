@@ -348,6 +348,16 @@
       return String(phone || '').replace(/[^\d+]/g, '');
     }
 
+    function buildClientWhatsappUrl(phone, clientName = '', code = '') {
+      let digits = String(phone || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      if (digits.length === 10 && digits.startsWith('4')) digits = '58' + digits;
+      if (digits.length === 11 && digits.startsWith('04')) digits = '58' + digits.slice(1);
+      const msg = encodeURIComponent(`Hola ${clientName || ''}, le escribimos de WELLCOMM OPS respecto a su orden ${code || ''}.`.trim());
+      return `https://wa.me/${digits}?text=${msg}`;
+    }
+
     function buildGpsLinkHtml(gps) {
       const raw = String(gps || '').trim();
       if (!raw) return '';
@@ -504,7 +514,7 @@
             <div><strong class="text-slate-400">Dirección:</strong> ${escapeHtml(o.address || '—')}</div>
             ${o.gps ? `<div class="break-anywhere"><strong class="text-emerald-400">GPS:</strong> ${buildGpsLinkHtml(o.gps)}</div>` : ''}
             ${o.reference ? `<div><strong class="text-cyan-400">Ref:</strong> ${escapeHtml(o.reference)}</div>` : ''}
-            ${o.phone ? `<div class="break-anywhere"><strong class="text-slate-400">Tel:</strong> <a href="tel:${escapeAttr(sanitizePhoneForTel(o.phone))}" class="text-cyan-300 underline decoration-cyan-500/40">${escapeHtml(o.phone)}</a></div>` : ''}
+            ${o.phone ? `<div class="flex flex-wrap items-center gap-2 break-anywhere"><strong class="text-slate-400">Tel:</strong> <a href="tel:${escapeAttr(sanitizePhoneForTel(o.phone))}" class="text-cyan-300 underline decoration-cyan-500/40">${escapeHtml(o.phone)}</a><a href="${escapeAttr(buildClientWhatsappUrl(o.phone, `${o.client || ''} ${o.lastName || ''}`.trim(), o.code))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold">💬 WhatsApp Cliente</a></div>` : ''}
             ${o.plan ? `<div><strong class="text-slate-400">Plan:</strong> ${escapeHtml(o.plan)}</div>` : ''}
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${STATUS_LIST.map(st => `<button type="button" onclick="updateOrderStatus('${o.id}','${st}')" class="py-2 rounded-xl text-xs font-bold border transition ${o.status === st ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-800 text-slate-200 border-slate-700 hover:border-slate-500'}">${st}</button>`).join('')}</div>
@@ -564,6 +574,9 @@
         type: String(raw.type ?? raw.tipo ?? 'Instalación').trim() || 'Instalación',
         crewId, zone,
         client: String(raw.client ?? raw.cliente ?? 'Cliente').trim(),
+        lastName: String(raw.lastName ?? raw.apellido ?? '').trim(),
+        installDate: String(raw.installDate ?? raw.fecha_instalacion ?? '').trim(),
+        installTime: String(raw.installTime ?? raw.hora_instalacion ?? '').trim(),
         cedula: String(raw.cedula ?? '').trim(),
         phone: String(raw.phone ?? raw.telefono ?? '').trim(),
         email: String(raw.email ?? raw.correo ?? '').trim(),
@@ -899,7 +912,7 @@
             <button type="button" onclick="editSellerOrder('${o.id}')" class="flex-1 py-2 rounded-xl bg-slate-800 border border-slate-700 text-cyan-300 font-bold text-xs">Editar</button>
             <button type="button" onclick="deleteOrder('${o.id}')" class="flex-1 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold text-xs">Eliminar</button>
           </div>
-        </article>`).join('') : '<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400">Sin registros.</div>';
+        </article>`).join('') : `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 space-y-3"><div>${state.orders.length ? 'Hay ' + state.orders.length + ' registro(s) oculto(s) por los filtros actuales.' : 'Sin registros.'}</div>${state.orders.length ? '<button type="button" onclick="document.getElementById(\'seller-filter-name\').value=\'ALL\';document.getElementById(\'seller-filter-status\').value=\'ALL\';document.getElementById(\'seller-search\').value=\'\';renderSellersView();" class="px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-cyan-300 text-xs font-bold">Limpiar filtros</button>' : ''}</div>`;
     }
 
     function openEditOrderModal(id) {
